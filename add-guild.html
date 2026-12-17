@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add your guild | CONQUER</title>
+<meta name="description" content="Guild leaders: add your Flyff Universe guild, get your own page, and schedule guild wars with CONQUER and the other guilds.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/guilds.css">
+<noscript><style>.gate{display:none}</style></noscript>
+</head>
+<body data-page="add-guild">
+<div class="gate" aria-hidden="true"><i></i><i></i></div>
+<canvas id="blade" aria-hidden="true"></canvas>
+<header class="nav">
+  <nav class="l" aria-label="Main"><a href="members.html">Members</a><a href="guilds.html" class="on" aria-current="page">Guilds</a><a href="events.html"><span class="lg">News and events</span><span class="sm">Events</span></a><a href="gallery.html">Gallery</a><a href="guides.html">Guides</a></nav>
+  <a class="mark" href="index.html" aria-label="CONQUER, home"><img src="img/logo.webp" alt="CONQUER guild logo" width="274" height="280"></a>
+  <div class="r"><a class="cta small" href="war.html">Schedule a guild war<span class="lg"> with CONQUER</span></a><button class="burger" type="button" aria-label="Menu" aria-expanded="false"><span></span></button></div>
+</header>
+<nav class="sheet" aria-label="Phone menu"><a class="tall" href="index.html">Home</a><a class="tall" href="members.html">Members</a><a class="tall" href="guilds.html">Guilds</a><a class="tall" href="events.html">Events</a><a class="tall" href="gallery.html">Gallery</a><a class="tall" href="guides.html">Guides</a><a class="tall" href="apply.html">Apply</a><a class="tall" href="war.html">Guild war</a></nav>
+<main>
+
+<section class="head short" data-slash style="--op:50% 40%;--mh:16.4vw"><img class="bg" sizes="100vw" src="img/darkon-1600.webp" srcset="img/darkon-700.webp 700w, img/darkon-1600.webp 1600w" alt="A golden fortress above the red fields of Darkon"><div class="shade"></div><h1 class="tall slice " aria-label="Add your guild"><span class="up" aria-hidden="true">Add your guild</span><span class="lo" aria-hidden="true">Add your guild</span><i class="edge" aria-hidden="true"></i></h1></section>
+<section class="addg">
+  <div class="dcfirst">
+    <h2 class="tall">Sign in with Discord first</h2>
+    <p>To add your guild you sign in with your Discord account. It is one click, and there is no new password to make.</p>
+    <ul>
+      <li><b>Your guild page stays yours</b>Only you can change it, ask for guild wars and list your players.</li>
+      <li><b>Every guild war is a real one</b>Each guild here belongs to a real Discord account, and CONQUER's leader checks it before anyone sees it.</li>
+      <li><b>You can come back any time</b>Sign in again on any device to answer war requests and update your page.</li>
+    </ul>
+    <p>Discord shows you what it shares with us before you agree: your username, your profile picture and your email address. We never see your password or your messages, and your email is never shown on this site.</p>
+    <button class="cta" type="button" data-signin>Sign in with Discord</button>
+    <p class="hint">No Discord account yet? <a class="textlink" href="https://discord.com/register" target="_blank" rel="noopener">Make one for free</a>, then come back here.</p>
+  </div>
+  <form class="f" novalidate hidden>
+    <p class="pvnote">Preview: the real site opens Discord at this step and fills in your Discord name for you. For now, type it below.</p>
+    <p class="lead2">Your guild gets its own page, and you can schedule guild wars once CONQUER's leader approves it.</p>
+    <div><label class="q" for="gn">Guild name</label><input id="gn" name="gn" type="text" maxlength="24" autocomplete="off" aria-describedby="e-gn"><span class="err" id="e-gn" role="alert"></span></div>
+    <div class="pairf"><div><label class="q" for="gl">Guild leader</label><input id="gl" name="gl" type="text" maxlength="16" autocomplete="off" placeholder="In-game name" aria-describedby="e-gl"><span class="err" id="e-gl" role="alert"></span></div>
+    <div><label class="q" for="gd">Discord</label><input id="gd" name="gd" type="text" maxlength="40" autocomplete="off" placeholder="Discord name" aria-describedby="e-gd"><span class="err" id="e-gd" role="alert"></span></div></div>
+    <div><label class="q" for="gp">Guild logo</label><input id="gp" type="file" accept="image/*" aria-describedby="e-gp"><p class="hint">No logo? We make a shield with your letters.</p><button class="textlink" type="button" data-nologo hidden>Remove the logo</button><span class="err" id="e-gp" role="alert"></span></div>
+    <div><label class="q" for="ga">About your guild</label><textarea id="ga" name="ga" rows="3" maxlength="240"></textarea></div>
+    <button class="cta" type="submit">Add my guild</button>
+    <p class="hint">Your guild name, leader, Discord name and text are shown on your page.</p>
+  </form>
+  <div class="done" hidden aria-live="polite"><h2 class="tall">Not sent yet</h2><p>This is the preview site, so <b data-who></b> was saved on this device only. Once the real site is online, CONQUER's leader checks it before anyone else sees it.</p><div class="acts"><a class="cta" data-mine href="guilds.html">See my guild page</a><a class="cta bone" href="leader.html">See what our leader sees</a></div></div>
+  <aside aria-label="Your guild card"><div class="gld gprev" style="--gc:#8427f0;--gi:#fff"></div><div class="plan"><h2 class="tall">Your page</h2><ul><li>Name, logo and leader</li><li>A few words about your guild</li><li>Your guild wars, with player lists</li></ul><h2 class="tall">Locked for now</h2><ul class="shut"><li>Own colour and banner</li><li>Members, news and photos</li><li>Your own apply form</li></ul><p class="hint">Ask CONQUER to unlock these from your page.</p></div></aside>
+</section>
+</main>
+<footer>
+  <div class="cols">
+    <div class="crest"><img src="img/logo-l.webp" alt="" width="625" height="640" loading="lazy"><div><p class="big">A casual Flyff Universe guild, here to have fun.</p><a class="cta" href="apply.html">Apply as a member</a></div></div>
+    <div><h2>The guild</h2><a href="members.html">Members</a><a href="guilds.html">Guilds</a><a href="events.html">News and events</a><a href="gallery.html">Gallery</a><a href="guides.html">Guides</a></div>
+    <div><h2>Join us</h2><a href="apply.html">Apply</a><a href="index.html#join">How to join</a></div>
+    <div><h2>Guild wars</h2><a href="war.html">Schedule a guild war</a><a href="add-guild.html">Add your guild</a><a href="leader.html">For our guild leader</a></div>
+    <div><h2>New to the game?</h2><a href="https://universe.flyff.com/" target="_blank" rel="noopener">Play Flyff Universe</a><a href="guide-classes.html">Which class to pick</a></div>
+  </div>
+  <p class="tz">All times on this site are Philippine time.</p>
+  <p class="legal">Sample website. Member names, the schedule and the news are placeholders. CONQUER is a fan-made guild site and is not run by Gala Lab. Flyff Universe characters, artwork and icons: Copyright &copy; Gala Lab Corp. All rights reserved.</p>
+  <div class="giant tall" aria-hidden="true"><span>C</span><span>O</span><span>N</span><span>Q</span><span>U</span><span>E</span><span>R</span></div>
+</footer>
+<script src="js/gsap.min.js"></script>
+<script src="js/ScrollTrigger.min.js"></script>
+<script src="js/lenis.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/store.js"></script>
+<script src="js/site.js"></script>
+<script src="js/guilds.js"></script>
+<script src="js/pages.js"></script>
+</body>
+</html>
