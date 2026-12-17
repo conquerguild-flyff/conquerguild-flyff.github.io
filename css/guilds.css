@@ -17,7 +17,7 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
 .cr.sh b { position: relative; font-size: calc(var(--cs, 64px) * 0.46); margin-top: calc(var(--cs, 64px) * -0.09); }
 
 /* preview box and chat button */
-.as { position: fixed; left: 12px; bottom: 12px; z-index: 44; display: flex; align-items: center; gap: 8px; background: var(--ink); border: 1px solid #58337f; padding: 0 0 0 12px; font-size: 14px; font-weight: 600; color: var(--haze); }
+.as { position: fixed; left: 12px; bottom: 12px; z-index: 44; display: none; align-items: center; gap: 8px; background: var(--ink); border: 1px solid #58337f; padding: 0 0 0 12px; font-size: 14px; font-weight: 600; color: var(--haze); }
 .as select { width: auto; max-width: 210px; background-color: var(--deep); border: 0; padding: 8px 34px 8px 10px; color: var(--pale); font-weight: 700; background-position: calc(100% - 18px) 55%, calc(100% - 10px) 55%; text-overflow: ellipsis; }
 .chatb { position: fixed; right: 14px; bottom: 12px; z-index: 44; background: var(--pale); color: var(--ink); font-weight: 700; padding: 11px 30px; clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%); transition: background 0.2s; }
 .chatb:hover, .chatb:focus-visible { background: var(--orchid); }
