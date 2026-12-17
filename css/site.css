@@ -95,25 +95,6 @@ ul, ol { list-style: none; }
 .count span { display: block; color: #ddd3ee; }
 .count .vsl { color: #fff; font-weight: 700; font-size: 19px; margin-top: 4px; }
 .count .textlink { margin-top: 12px; font-weight: 600; }
-.spot { position: absolute; right: var(--pad); top: calc(98 * var(--hu)); z-index: 4; width: clamp(290px, calc(350 * var(--u)), 400px); background: rgba(20, 9, 38, 0.78); backdrop-filter: blur(18px); border: 1px solid rgba(244, 239, 252, 0.2); padding: 16px; }
-.foeh { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.spot h2 { font-size: clamp(34px, calc(44 * var(--hu)), 52px); }
-.foeh span { font-weight: 700; font-variant-numeric: tabular-nums; }
-.hp { height: 12px; margin: 10px 4px 12px; background: var(--edge); transform: skewX(-24deg); overflow: hidden; }
-.hp i { display: block; height: 100%; background: var(--orchid); transform-origin: 0 50%; }
-.raid { position: relative; display: block; width: 100%; height: calc(172 * var(--hu)); min-height: 130px; overflow: hidden; background: #2c0f5e; cursor: crosshair; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-.half { position: absolute; inset: 0; pointer-events: none; }
-.half.up { clip-path: polygon(0 0, 100% 0, 100% 42%, 0 62%); }
-.half.lo { clip-path: polygon(0 61.8%, 100% 41.8%, 100% 100%, 0 100%); }
-.half img { position: absolute; left: -4%; top: -3%; width: 108%; height: 106%; max-width: none; object-fit: cover; object-position: 12% 42%; }
-.res { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; visibility: hidden; font-weight: 700; }
-.dead { cursor: default; }
-.dead .res { visibility: visible; }
-.res b { font-size: calc(96 * var(--hu)); color: var(--orchid); display: block; margin-bottom: 8px; }
-.dmg { position: absolute; z-index: 3; font-size: 40px; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; pointer-events: none; }
-.dmg.crit { font-size: 62px; color: #ffd24a; }
-.cut { position: absolute; z-index: 2; width: 320px; height: 5px; background: linear-gradient(90deg, transparent, #fff 45%, #fff 55%, transparent); box-shadow: 0 0 16px 3px rgba(201, 143, 255, 0.9); pointer-events: none; }
-.spot p { color: #ddd3ee; font-size: 14px; line-height: 1.35; min-height: 2.7em; margin: 10px 0 8px; }
 
 /* a fighter on a flat, two-tone panel */
 .panel { position: relative; overflow: hidden; background: var(--c1); --c1: var(--violet); --c2: #5a12b8; }
@@ -554,10 +535,6 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
   .count { left: var(--pad); top: 100px; font-size: 15px; text-shadow: 0 1px 10px rgba(7, 4, 12, 0.9); }
   .count b { font-size: 46px; color: #fff; }
   .count span { color: #fff; }
-  .spot { position: relative; right: auto; top: auto; width: auto; margin: 0 var(--pad); background: var(--deep); backdrop-filter: none; }
-  .raid { height: 62vw; }
-  .spot h2 { font-size: 46px; }
-  .res b { font-size: 24vw; }
   .strip { grid-template-columns: 1fr 1fr; margin-top: 34px; font-size: 15px; }
   .strip div { padding: 16px var(--pad); border-bottom: 1px solid var(--edge); }
   .strip div:nth-child(2n) { border-right: 0; }

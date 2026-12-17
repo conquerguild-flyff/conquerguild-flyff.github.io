@@ -39,31 +39,6 @@
 
   /* ───────── home ───────── */
   if (page === 'home') {
-    /* mini boss fight: click it down, beat your own time */
-    const raid = $('.raid'), bar = $('.hp i'), pct = $('[data-hp]'), say = $('.spot p'), HP = 80000, art = $$('.half img', raid); let hp = HP, t0 = 0, over = false;
-    const best = (v) => { try { if (v) localStorage.setItem('conquer-boss', v); return +localStorage.getItem('conquer-boss') || 0; } catch { return v || 0; } };
-    const health = () => { const p = hp / HP; gsap.to(bar, { scaleX: p, duration: 0.25, ease: 'power3.out', overwrite: true }); pct.textContent = Math.ceil(p * 100) + '%'; };
-    const rest = () => { hp = HP; t0 = 0; over = false; raid.classList.remove('dead'); health(); say.textContent = 'Hit it as fast as you can.'; gsap.to($$('.half', raid), { x: 0, y: 0, rotation: 0, duration: 0.45, ease: 'expo.out' }); };
-    const down = () => {
-      over = true; const s = (performance.now() - t0) / 1000, old = best(), first = !old || s < old; if (first) best(s.toFixed(2)); raid.classList.add('dead');
-      $('[data-time]').textContent = s.toFixed(1) + ' s'; $('[data-best]').textContent = first && old ? 'New best time' : `Best: ${(first ? s : old).toFixed(1)} s`;
-      say.innerHTML = `Down in ${s.toFixed(1)} seconds. We could use you in a guild war. <button class="textlink" type="button" data-again>Fight again</button>`;
-      gsap.to('.half.up', { x: '-9%', y: '-46%', rotation: -4, duration: 0.8, ease: 'expo.out' }); gsap.to('.half.lo', { x: '9%', y: '46%', rotation: -4, duration: 0.8, ease: 'expo.out' });
-      gsap.fromTo('.res', { scale: 1.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.45, ease: 'expo.out', delay: 0.15 });
-    };
-    raid.addEventListener('click', (e) => {
-      if (over) return; if (!t0) t0 = performance.now();
-      const r = raid.getBoundingClientRect(), key = e.detail === 0, x = key ? r.width * (0.25 + Math.random() * 0.5) : e.clientX - r.left, y = key ? r.height * 0.55 : e.clientY - r.top;
-      const crit = Math.random() < 0.18, dmg = Math.round((1900 + Math.random() * 1400) * (crit ? 2.6 : 1)); hp = Math.max(0, hp - dmg); health();
-      const n = document.createElement('b'); n.className = 'dmg tall' + (crit ? ' crit' : ''); n.textContent = dmg.toLocaleString('en-US'); n.style.cssText = `left:${x}px;top:${y}px`;
-      const c = document.createElement('i'); c.className = 'cut'; c.style.cssText = `left:${x}px;top:${y}px`; raid.append(c, n);
-      gsap.fromTo(c, { xPercent: -50, rotation: -50 + Math.random() * 60, scaleX: 0, opacity: 1 }, { scaleX: 1, duration: 0.14, ease: 'power4.out' }); gsap.to(c, { opacity: 0, duration: 0.22, delay: 0.12, onComplete: () => c.remove() });
-      gsap.fromTo(n, { xPercent: -50, yPercent: -60, scale: crit ? 1.9 : 1.3 }, { scale: 1, duration: 0.2, ease: 'back.out(3)' }); gsap.to(n, { y: -70, x: (Math.random() - 0.5) * 50, opacity: 0, duration: 0.75, delay: 0.12, ease: 'power2.in', onComplete: () => n.remove() });
-      gsap.fromTo(art, { x: crit ? 14 : 7, filter: 'brightness(1.9)' }, { x: 0, filter: 'brightness(1)', duration: 0.3, ease: 'elastic.out(1.2, 0.3)', overwrite: true });
-      if (!hp) down();
-    });
-    say.addEventListener('click', (e) => { if (e.target.closest('[data-again]')) { rest(); raid.focus({ preventScroll: true }); } });
-
     const crew = $('[data-crew]'), TINT = ['deep', 'orchid', 'violet'];
     const officers = () => {
       const l = TEAM.officers(), all = TEAM.list().length, rest = all - l.length;
