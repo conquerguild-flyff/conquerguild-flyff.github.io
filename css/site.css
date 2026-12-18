@@ -280,6 +280,7 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--orchid); ou
 .bout > i { font-size: 64px; }
 .foe { container-type: inline-size; min-width: 0; }
 .foe b { display: block; white-space: nowrap; font-size: min(108px, calc(100cqw / (var(--n) * 0.47))); line-height: 0.9; }
+@media (min-width: 768px) { .bout .up + .foe { grid-column: 2 / 4; } }
 .bout .on { grid-column: 2 / 4; font-weight: 600; }
 .more { display: grid; grid-template-columns: 1.15fr 1fr; }
 .more > div { padding: 26px 30px 30px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
@@ -416,11 +417,12 @@ select option { background: var(--deep); color: var(--pale); }
 .note { color: var(--haze); max-width: 70ch; margin-top: 26px; font-size: 16px; }
 .tier { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin: calc(44 * var(--u)) 0 14px; font-weight: 600; color: var(--orchid); }
 .tree { display: grid; gap: 14px; }
-.branch { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; align-items: stretch; }
+.branch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
 .pair { display: grid; gap: 14px; }
 .node { position: relative; display: flex; align-items: center; gap: 14px; background: var(--deep); padding: 14px 18px; min-height: 92px; }
 .node img { width: 56px; height: 56px; }
-.node b { display: block; font-size: 38px; }
+.node > div { flex: 1; min-width: 0; container-type: inline-size; } /* --n on the name = its letters, so a long job name gets smaller instead of running out of its box */
+.node b { display: block; white-space: nowrap; font-size: min(38px, calc(100cqw / (var(--n, 9) * 0.47))); }
 .node small { color: var(--haze); font-size: 15px; display: block; margin-top: 5px; }
 .node.t2 { background: #26114a; }
 .node.t3 { background: var(--violet); }
@@ -504,10 +506,12 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
   .req .b { grid-column: 2; }
   .roster, .dun { grid-template-columns: repeat(3, 1fr); }
   .wall { columns: 3; }
-  .row { grid-template-columns: 130px 1fr 1fr; }
-  .row .tag { display: none; }
+  .row { grid-template-columns: 130px 1fr 1fr auto; gap: 18px; }
   .cols { grid-template-columns: repeat(4, 1fr); }
   .cols .crest { grid-column: 1 / 5; }
+  .node { gap: 10px; padding: 14px 12px; }
+  .node img { width: 44px; height: 44px; }
+  .node b { font-size: min(30px, calc(100cqw / (var(--n, 9) * 0.47))); }
 }
 @media (max-width: 1300px) and (min-width: 768px) {
   .filter .set button { font-size: 0; gap: 0; padding: 7px 8px; }
@@ -657,8 +661,8 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
   .pair { grid-template-columns: 1fr 1fr; gap: 8px; }
   .pair .node { gap: 8px; padding: 10px; }
   .pair .node img { width: 40px; height: 40px; }
-  .node b { font-size: 30px; }
-  .pair .node b { font-size: 20px; }
+  .node b { font-size: min(30px, calc(100cqw / (var(--n, 9) * 0.47))); }
+  .pair .node b { font-size: min(20px, calc(100cqw / (var(--n, 9) * 0.47))); }
   .pair .node small { font-size: 13.5px; line-height: 1.3; }
   .lvl { top: 62px; margin: 0 calc(var(--pad) * -1); padding: 12px var(--pad); gap: 4px 18px; }
   .lvl output { font-size: 64px; }

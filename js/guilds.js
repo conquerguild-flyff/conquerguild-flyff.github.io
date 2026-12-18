@@ -55,17 +55,27 @@ window.UI = (() => {
   const facts = (w) => [['Time', `${WAR.span(w)} Philippine time`], ...(WAR.regroup(w) ? [['Regroup', WAR.regroup(w)]] : []), ...(w.place ? [['Location', w.place]] : []), ...(w.star ? [['Lodestar', w.star.name], ['Lodelight', w.light.name]] : [])];
   // part: 'facts' leaves the rules out. tag: the heading the word Rules is written in (h2 where the page has no h2 above it)
   const brief = (w, part, tag = 'h3') => `<dl class="brief">${facts(w).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${part !== 'facts' && WAR.rules(w).length ? `<div class="rl"><${tag} class="tall">Rules</${tag}><ul>${WAR.rules(w).map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}`;
-  const warCard = (w, btns) => `<article class="req"><div class="d"><b class="tall">${WAR.date(w.at, { month: 'short', day: 'numeric' })}</b><span>${WAR.date(w.at, { weekday: 'long' })}, ${WAR.clock(w.at)}</span></div><div class="g">${name(w.title)}<p>${w.status === 'waiting' ? `Asked by ${esc(GUILD.get(w.a).name)}${GUILD.get(w.a).discord ? `. Leader ${esc(GUILD.get(w.a).leader)}, Discord ${esc(GUILD.get(w.a).discord)}` : ''}` : w.B.foe ? `${WAR.players(w, w.A.id).length} on the ${esc(w.A.name)} list` : `${WAR.players(w, w.A.id).length} against ${WAR.players(w, w.B.id).length} players on the lists`}</p>${WAR.started(w) ? '' : brief(w, w.status === 'waiting' ? '' : 'facts')}${w.note ? `<p class="nt">${esc(w.note)}</p>` : ''}</div><div class="b">${btns}</div></article>`;
+  const warCard = (w, btns) => `<article class="req"><div class="d"><b class="tall">${WAR.date(w.at, { month: 'short', day: 'numeric' })}</b><span>${WAR.date(w.at, { weekday: 'long' })}, ${WAR.clock(w.at)}</span></div><div class="g">${name(w.title)}<p>${w.status === 'waiting' ? `Asked by ${esc(GUILD.get(w.a).name)}${GUILD.get(w.a).discord ? `. Leader ${esc(GUILD.get(w.a).leader)}, Discord ${esc(GUILD.get(w.a).discord)}` : ''}` : WAR.dayOf(w.at) < WAR.dayOf(Date.now()) ? 'Played. Its result is not in yet.' : w.B.foe ? `${WAR.players(w, w.A.id).length} on the ${esc(w.A.name)} list` : `${WAR.players(w, w.A.id).length} against ${WAR.players(w, w.B.id).length} players on the lists`}</p>${WAR.started(w) ? '' : brief(w, w.status === 'waiting' ? '' : 'facts')}${w.note ? `<p class="nt">${esc(w.note)}</p>` : ''}</div><div class="b">${btns}</div></article>`;
   // a short message over the page, for things that happen away from where you are looking
   let tip = null, tipT = 0;
   const toast = (text, bad) => { if (!tip) { tip = document.createElement('p'); tip.className = 'toast'; tip.setAttribute('role', 'status'); document.body.append(tip); } tip.textContent = text; tip.classList.toggle('bad', !!bad); void tip.offsetWidth; tip.classList.add('on'); clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove('on'), bad ? 9000 : 5500); };
   // while a change is on its way to the server, its button waits and can not be pressed twice
+  // what someone typed or ticked and has not saved yet stays when that part of the page is redrawn (the page redraws itself when anybody changes something)
+  const keepTyped = (root, write) => {
+    const was = $$('input, textarea, select', root).filter((el) => el.type !== 'file' && (el.id || el.name)).map((el) => {
+      const tick = el.type === 'checkbox' || el.type === 'radio';
+      if (tick ? el.checked === el.defaultChecked : el.tagName === 'SELECT' ? [...el.options].every((o) => o.selected === o.defaultSelected) : el.value === el.defaultValue) return null;
+      return { key: el.id ? '#' + CSS.escape(el.id) : `[name="${CSS.escape(el.name)}"]` + (tick ? `[value="${CSS.escape(el.value)}"]` : ''), tick, v: tick ? el.checked : el.value };
+    }).filter(Boolean);
+    write();
+    was.forEach((x) => { const el = root.querySelector(x.key); if (!el) return; if (x.tick) el.checked = x.v; else el.value = x.v; });
+  };
   const busy = async (b, fn) => { if (!b) return fn(); if (b.disabled) return undefined; b.disabled = true; b.classList.add('wait'); try { return await fn(); } finally { b.disabled = false; b.classList.remove('wait'); } };
-  return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy };
+  return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped };
 })();
 
 STORE.ready.then(function () {
-  const { COLORS, SCENES, tint, crest, name, page, lock, scene, shrink, jobList, warCard, brief, esc, toast, busy } = UI, { jobs } = CONQUER;
+  const { COLORS, SCENES, tint, crest, name, page, lock, scene, shrink, jobList, warCard, brief, esc, toast, busy, keepTyped } = UI, { jobs } = CONQUER;
   const here = document.body.dataset.page, q = new URLSearchParams(location.search);
   const on = (fn) => document.addEventListener('store', fn);
   const clock = (at) => new Date(at).toLocaleTimeString('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
@@ -106,12 +116,13 @@ STORE.ready.then(function () {
   cb.addEventListener('click', () => toggle(true)); $('.x', chat).addEventListener('click', () => toggle(false));
   chat.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggle(false); });
   list.addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (b) busy(b, async () => { const bad = await CHAT.drop(b.dataset.del); if (bad) why.textContent = bad; }); });
-  cf.addEventListener('submit', (e) => { e.preventDefault(); const text = cm.value; if (!text.trim()) { why.textContent = 'Type a message first.'; return; } busy($('button', cf), async () => { const bad = await CHAT.say(text); if (bad) { why.textContent = bad; return; } cm.value = ''; cm.focus({ preventScroll: true }); }); });
+  cf.addEventListener('submit', (e) => { e.preventDefault(); const text = cm.value; if (!text.trim()) { why.textContent = 'Type a message first.'; return; } const sb = $('button', cf); if (sb.disabled) return; cm.value = ''; // emptied at once: what is typed while the message travels stays, and a message that was refused comes back
+    busy(sb, async () => { const bad = await CHAT.say(text); if (bad) { why.textContent = bad; cm.value = cm.value ? `${text} ${cm.value}` : text; return; } cm.focus({ preventScroll: true }); }); });
   chatter(); on(chatter); if (keep() && innerWidth > 767) toggle(true, true);
 
   /* ───────── shared: pictures chosen by the visitor ───────── */
   const chooser = (input, err, max, clear, done) => input.addEventListener('change', async () => { const f = input.files[0]; if (!f) return; err.textContent = ''; try { done(await shrink(f, max, clear)); } catch (e) { err.textContent = e.message; input.value = ''; } });
-  const roll = (g) => { const w = WAR.confirmed().find((x) => WAR.has(x, g.id)); return w ? `${WAR.date(w.at, { weekday: 'short', month: 'short', day: 'numeric' })}, vs ${esc((w.A.id === g.id ? w.B : w.A).name)}` : 'No guild war planned'; };
+  const roll = (g) => { const w = WAR.ahead().find((x) => WAR.has(x, g.id)); return w ? `${WAR.date(w.at, { weekday: 'short', month: 'short', day: 'numeric' })}, vs ${esc((w.A.id === g.id ? w.B : w.A).name)}` : 'No guild war planned'; };
 
   /* ───────── front page: the other guilds, and room for the next one ───────── */
   const strip = $('[data-guilds]');
@@ -146,7 +157,7 @@ STORE.ready.then(function () {
       if (ok.includes(false)) return stop(['gn', 'gl'][ok.indexOf(false)]);
       busy($('[type=submit]', f), async () => {
         const r = await GUILD.add({ name: v('gn'), leader: v('gl'), about: v('ga'), logo });
-        if (r.bad) { if (/picture/i.test(r.bad)) return err('gp', r.bad); err('gn', r.bad); return stop('gn'); }
+        if (r.bad) { if (/picture/i.test(r.bad)) return err('gp', r.bad); const at = /in-game/i.test(r.bad) ? 'gl' : 'gn'; err(at, r.bad); return stop(at); }
         sent = r.id; $('[data-who]', done).textContent = (GUILD.get(r.id) || { name: v('gn') }).name; $('[data-mine]', done).href = `guild?g=${r.id}`; role();
         lenis.scrollTo('.addg', { offset: -100 }); gsap.fromTo(done, { x: -60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: 'expo.out' });
       });
@@ -182,7 +193,7 @@ STORE.ready.then(function () {
     const VIEW = {
       '': {
         build: (g, own) => `<div class="gcols"><div class="abt"><p class="lead2">${esc(g.about || 'This guild has not written anything yet.')}</p><dl><div><dt>Leader</dt><dd>${esc(g.leader)}</dd></div><div><dt>Discord</dt><dd>${esc(g.discord)}</dd></div></dl>${g.status !== 'approved' ? '' : own ? '<a class="cta" href="war">Schedule a guild war</a>' : `<a class="cta" href="war?vs=${gid}">Schedule a war with this guild</a>`}</div><div><h2 class="tall gh">Guild wars</h2><div data-fill="wars"></div></div></div>${own ? `<div data-fill="asks"></div><section class="more1"><h2 class="tall gh">Edit my page</h2><form class="f" data-form="edit" novalidate><div class="pairf">${field('e1', 'Guild leader', g.leader, 64)}${field('e2', 'Discord', g.discord, 40, 'readonly', 'From your Discord sign-in.')}</div><div><label class="q" for="e3">About the guild</label><textarea id="e3" rows="3" maxlength="240">${esc(g.about)}</textarea></div><div><label class="q" for="e4">New logo</label><input id="e4" type="file" accept="image/*"><span class="err" data-err></span></div><button class="cta" type="submit">Save my page</button></form></section>${g.full === 'yes' ? `<section class="more1"><h2 class="tall gh">Own look</h2><p class="q">Colour</p><div class="cols8">${Object.entries(COLORS).map(([k, [c, , l]]) => `<button type="button" data-color="${k}" style="background:${c}" class="${k === g.color ? 'on' : ''}" aria-pressed="${k === g.color}" aria-label="${l}"></button>`).join('')}</div><p class="q">Banner</p><div class="scn">${Object.entries(SCENES).map(([k, [l, s]]) => `<button type="button" data-banner="${k}" class="${k === (g.banner || 'siege') ? 'on' : ''}" aria-pressed="${k === (g.banner || 'siege')}" aria-label="${l}"><img src="img/${k}-${s}.webp" alt="" loading="lazy"></button>`).join('')}</div><label class="q" for="e5">Or use your own picture</label><input id="e5" type="file" accept="image/*"><span class="err" data-err2></span></section>` : g.status === 'approved' ? full(g) : ''}` : ''}`,
-        wars: () => { const l = WAR.confirmed().filter((w) => WAR.has(w, gid)); return l.length ? `<ul class="wl">${l.map((w) => `<li><a href="match?w=${w.id}"><b class="tall">${WAR.date(w.at, { month: 'short', day: 'numeric' })}</b><span>${esc(w.title)}<small>${WAR.date(w.at, { weekday: 'long' })}, ${WAR.clock(w.at)} Philippine time</small></span></a></li>`).join('')}</ul>` : '<p class="none">No guild war planned.</p>'; },
+        wars: () => { const l = WAR.ahead().filter((w) => WAR.has(w, gid)); return l.length ? `<ul class="wl">${l.map((w) => `<li><a href="match?w=${w.id}"><b class="tall">${WAR.date(w.at, { month: 'short', day: 'numeric' })}</b><span>${esc(w.title)}<small>${WAR.date(w.at, { weekday: 'long' })}, ${WAR.clock(w.at)} Philippine time</small></span></a></li>`).join('')}</ul>` : '<p class="none">No guild war planned.</p>'; },
         asks: () => { const a = WAR.waiting(gid), s = WAR.sent(gid), due = WAR.due(gid); return (due.length ? `<h2 class="tall gh">Report the result</h2><div class="reqs">${due.map((w) => warCard(w, `<a class="cta" href="match?w=${w.id}#result">Who won?</a>`)).join('')}</div>` : '') + (a.length ? `<h2 class="tall gh">Waiting for your answer</h2><div class="reqs">${a.map((w) => warCard(w, `<button class="cta" type="button" data-war-a="confirmed" data-id="${w.id}">Confirm</button><button class="cta quiet" type="button" data-war-a="declined" data-id="${w.id}">Decline</button>`)).join('')}</div>` : '') + (s.length ? `<h2 class="tall gh">You asked for</h2><div class="reqs">${s.map((w) => warCard(w, `<button class="cta quiet" type="button" data-war-a="cancelled" data-id="${w.id}">Cancel it</button>`)).join('')}</div>` : ''); },
       },
       members: {
@@ -212,7 +223,7 @@ STORE.ready.then(function () {
       const now = JSON.stringify([own, g.status, g.full, g.name, g.logo, g.color, g.banner, g.leader, g.discord, g.about, !!ME.user()]);
       if (now !== sig) {
         sig = now; head.hidden = nav.hidden = false; top(g); tabs(g); box.style.cssText = tint(g);
-        box.innerHTML = (g.status === 'waiting' ? `<p class="said">${own ? "CONQUER's leader is checking your guild. Until it is approved, only you can see this page." : 'This guild is waiting for your approval. <a class="textlink" href="leader">Answer it</a>'}</p>` : '') + (tab && g.full !== 'yes' ? locked(g, own) : VIEW[tab].build(g, own));
+        keepTyped(box, () => { box.innerHTML = (g.status === 'waiting' ? `<p class="said">${own ? "CONQUER's leader is checking your guild. Until it is approved, only you can see this page." : 'This guild is waiting for your approval. <a class="textlink" href="leader">Answer it</a>'}</p>` : '') + (tab && g.full !== 'yes' ? locked(g, own) : VIEW[tab].build(g, own)); });
         wire();
       }
       $$('[data-fill]', box).forEach((el) => { el.innerHTML = VIEW[tab][el.dataset.fill](g, own); }); ScrollTrigger.refresh();
@@ -286,7 +297,7 @@ STORE.ready.then(function () {
         tick();
       }
       $$('[data-side]', box).forEach((el) => { el.innerHTML = side(w, el.dataset.side === w.A.id ? w.A : w.B); });
-      const aft = $('[data-after]', box), html = after(w); if (aft && !aft.dataset.busy && aft.dataset.h !== html) { aft.dataset.h = html; aft.innerHTML = html; aft.hidden = !html; } // not redrawn while a leader is typing, unless something changed
+      const aft = $('[data-after]', box), html = after(w); if (aft && !aft.dataset.busy && aft.dataset.h !== html) { aft.dataset.h = html; keepTyped(aft, () => { aft.innerHTML = html; }); aft.hidden = !html; } // not redrawn while a leader is typing, unless something changed
       ScrollTrigger.refresh();
     };
     box.addEventListener('submit', (e) => {
@@ -308,7 +319,7 @@ STORE.ready.then(function () {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.out !== undefined) busy(b, async () => { const bad = await WAR.leave(wid, ME.id(), b.dataset.out), er = $('.sides .err'); if (er) er.textContent = bad; });
       // the hidden character after @ stops a name like @everyone from pinging the whole Discord
-      if ('discord' in b.dataset) { const w = WAR.get(wid); if (!w) return; const l = (g) => { const p = WAR.players(w, g.id); return `**${g.name}** (${p.length} ${p.length === 1 ? 'player' : 'players'}, ${p.filter((x) => x.hugot).length} hugot)\n${p.map((x) => x.name + (x.hugot ? ' (hugot)' : '')).join(', ') || 'List coming soon'}`; }; const G = '\u{1F94A}', N = '\u{1F6AB}', K = '\u{1F4AF}'; // the signs the guild leaders use in their own Discord announcements
+      if ('discord' in b.dataset) { const w = WAR.get(wid); if (!w) return; const l = (g) => { if (g.foe) return `**${g.name}**`; const p = WAR.players(w, g.id); return `**${g.name}** (${p.length} ${p.length === 1 ? 'player' : 'players'}, ${p.filter((x) => x.hugot).length} hugot)\n${p.map((x) => x.name + (x.hugot ? ' (hugot)' : '')).join(', ') || 'List coming soon'}`; }; const G = '\u{1F94A}', N = '\u{1F6AB}', K = '\u{1F4AF}'; // the signs the guild leaders use in their own Discord announcements
         const top = [`${G}Friendly Guild War Alert${G}`, '', `**${w.title}**`, `ON ${WAR.date(w.at).toUpperCase()}`, '', `${K}${WAR.span(w).replace(' to ', ' - ')} (Philippine time)`, ...(WAR.regroup(w) || w.place ? [''] : []), ...(WAR.regroup(w) ? [`${K}Regroup ${WAR.regroup(w)}`] : []), ...(w.place ? [`Location: ${w.place}`] : []), ...(w.star ? ['', `${G}Lodestar: ${w.star.name}`, `${G}Lodelight: ${w.light.name}`] : []), ...(WAR.rules(w).length ? ['', `${N}RULES${N}`, ...WAR.rules(w).map((t) => `${K}- ${t}`)] : [])].join('\n');
         copy(b, `${top}\n\n${l(w.A)}\n\n${l(w.B)}`.replace(/@/g, '@\u200b')); }
     });

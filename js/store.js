@@ -176,7 +176,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
       if (kind !== 'photos') return change('guild_put', { p_gid: gid, p_kind: kind, p_item: d });
       const g = find(gid); if (g && g.photos.length >= 8) return 'There is room for 8 here. Remove one first.';
       const up = await upload('', d.src); if (up.bad) return up.bad;
-      const bad = await change('guild_put', { p_gid: gid, p_kind: kind, p_item: { src: up.url } }); if (bad) unload(up.url); return bad;
+      const bad = await change('guild_put', { p_gid: gid, p_kind: kind, p_item: { src: up.url } }); if (bad && bad !== OFF) unload(up.url); return bad;
     },
     drop: async (gid, kind, iid) => { const g = find(gid), old = kind === 'photos' && g ? (g.photos.find((x) => x.id === iid) || {}).src : ''; const bad = await change('guild_drop', { p_gid: gid, p_kind: kind, p_iid: iid }); if (!bad && old) unload(old); return bad; },
     apply: (gid, d) => change('guild_apply', { p_gid: gid, p_item: d }),

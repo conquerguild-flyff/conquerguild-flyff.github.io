@@ -20,6 +20,7 @@ STORE.ready.then(function () {
   const menu = (on) => { burger.setAttribute('aria-expanded', on); sheet.classList.toggle('on', on); on ? lenis.stop() : lenis.start(); };
   burger.addEventListener('click', () => menu(!sheet.classList.contains('on')));
   window.addEventListener('keydown', (e) => e.key === 'Escape' && sheet.classList.contains('on') && menu(false));
+  matchMedia('(min-width: 1000px)').addEventListener('change', (e) => { if (e.matches && sheet.classList.contains('on')) menu(false); });
 
   /* page change: the two halves slide apart on arrival and slam shut when you leave */
   const gate = $('.gate'), [g1, g2] = $$('.gate i');
@@ -128,9 +129,15 @@ STORE.ready.then(function () {
   /* pop-outs: Escape, backdrop and the X all close; focus goes back to what opened it */
   let opener = null;
   window.popOpen = (v) => { opener = document.activeElement; v.classList.add('on'); lenis.stop(); const f = $('.x', v); f && f.focus({ preventScroll: true }); };
-  window.popClose = (v) => { v.classList.remove('on'); lenis.start(); opener && opener.focus({ preventScroll: true }); };
+  window.popClose = (v) => { v.classList.remove('on'); lenis.start(); if (opener && opener.isConnected) opener.focus({ preventScroll: true }); };
   $$('.veil').forEach((v) => v.addEventListener('click', (e) => { if (e.target === v || e.target.closest('.x')) window.popClose(v); }));
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') $$('.veil.on').forEach(window.popClose); });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') $$('.veil.on').forEach(window.popClose);
+    if (e.key !== 'Tab') return; const v = $$('.veil.on').pop(); if (!v) return; // Tab goes round inside the open pop-out, not to the page behind it
+    const f = $$('a[href], button, input, select, textarea', v).filter((x) => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length); if (!f.length) return;
+    const a = document.activeElement, first = f[0], last = f[f.length - 1];
+    if (!v.contains(a) || (e.shiftKey ? a === first : a === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus({ preventScroll: true }); }
+  });
 
   window.nextAt = (day, hour) => { const ph = new Date(Date.now() + 8 * 36e5); const t = new Date(Date.UTC(ph.getUTCFullYear(), ph.getUTCMonth(), ph.getUTCDate() + ((day - ph.getUTCDay() + 7) % 7), hour)); if (t <= ph) t.setUTCDate(t.getUTCDate() + 7); return t.getTime() - 8 * 36e5; };
   const two = (n) => String(n).padStart(2, '0');

@@ -12,7 +12,7 @@ STORE.ready.then(function () {
   const face = (m, lazy = true) => (m.photo ? `<img class="own" src="${esc(m.photo)}" alt="Character picture of ${esc(m.name || 'this player')}"${lazy ? ' loading="lazy"' : ''}>` : fig(m.job, lazy)); // their own picture, or the class art
   const jobName = (m) => (jobs[m.job] || jobs.vagrant).name;
   const swap = (panel, id) => { // the new character cuts in over the old one
-    const old = $('.fig', panel); if (old && old.dataset.id === id) return;
+    const figs = $$('.fig', panel), old = figs[figs.length - 1]; if (old && old.dataset.id === id) return;
     $$('.fig', panel).slice(0, -1).forEach((n) => n.remove());
     panel.className = panel.className.replace(/\b(deep|violet|orchid)\b/g, '').trim() + ' ' + jobs[id].color;
     panel.insertAdjacentHTML('beforeend', fig(id, false)); const now = panel.lastElementChild; now.dataset.id = id;
@@ -67,7 +67,7 @@ STORE.ready.then(function () {
       const born = performance.now(), kinds = ['pointermove', 'wheel', 'touchend', 'keydown', 'scroll']; let due = false;
       const wake = () => {
         if (due) return; due = true; kinds.forEach((k) => window.removeEventListener(k, wake));
-        setTimeout(() => { if ($('.veil.on') || $('.sheet.on') || !$('.gate.open')) return; try { sessionStorage.setItem('conquer-news', '1'); } catch { /* fine */ } show(); }, Math.max(500, 2600 - (performance.now() - born)));
+        setTimeout(() => { if ($('.veil.on') || $('.sheet.on') || !$('.gate.open') || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return; try { sessionStorage.setItem('conquer-news', '1'); } catch { /* fine */ } show(); }, Math.max(500, 2600 - (performance.now() - born)));
       };
       kinds.forEach((k) => window.addEventListener(k, wake, { passive: true }));
     }
@@ -77,13 +77,14 @@ STORE.ready.then(function () {
   if (page === 'members') {
     const line = (j) => (jobs[j].tier === 3 ? jobs[j].from : j); // a Templar counts under Knight
     const bar = $('.filter'), set = $('.filter .set'), list = $('.roster'), find = $('.filter input'); let cls = '';
-    let shown = []; const TINT = ['deep', 'violet', 'orchid'];
+    let shown = [], drawn = ''; const TINT = ['deep', 'violet', 'orchid'];
     set.innerHTML = '<button type="button" data-c="" class="on">Everyone</button>' + classes.map((c) => `<button type="button" data-c="${c.id}" title="${c.name} and ${c.nextName}">${icon(c.id)}${c.name}</button>`).join('');
     const draw = (still) => {
       const all = TEAM.list(), q = find.value.trim().toLowerCase(); bar.hidden = !all.length;
       const got = shown = all.filter((m) => (!cls || line(m.job) === cls) && (!q || [m.name, jobName(m), m.rank].join(' ').toLowerCase().includes(q)));
-      list.innerHTML = !all.length ? '<div class="none"><p>Nobody is on the list yet. Members show up here as soon as our leader accepts them.</p><a class="cta" href="apply">Apply to CONQUER</a></div>'
+      const html = !all.length ? '<div class="none"><p>Nobody is on the list yet. Members show up here as soon as our leader accepts them.</p><a class="cta" href="apply">Apply to CONQUER</a></div>'
         : got.length ? got.map((m, i) => `<button type="button" class="mate" data-m="${m.id}" data-col="${TINT[i % 3]}"><div class="panel ${TINT[i % 3]}">${face(m)}<span class="rank">${m.rank}</span></div><h2 class="tall" style="--n:${fitN(m)}">${esc(m.name)} <span>${m.level}</span></h2><p>${jobName(m)}</p></button>`).join('') : '<p class="none">No member matches that. Clear the search or pick another class.</p>';
+      if (still && html === drawn) return; drawn = html; list.innerHTML = html;
       fitNames();
       if (!still && got.length) gsap.fromTo('.mate', { y: 46, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'expo.out', stagger: 0.035, clearProps: 'transform,opacity' });
       ScrollTrigger.refresh();
@@ -163,7 +164,7 @@ STORE.ready.then(function () {
     // the photos come from the database: our accepted members and our staff add them, only our leader and officers remove them
     const wall = $('.wall'), none = $('.wallnone'), share = $('.share'), input = $('#gp'), said = $('.gsaid'), pop = $('#light'), img = $('img', pop), cap = $('.ctl span', pop), rm = $('.rm', pop);
     let list = [], i = 0, sig = '', first = true, tell = 0;
-    const say = (t, bad) => { clearTimeout(tell); said.hidden = !t; said.textContent = t; said.classList.toggle('bad', !!bad); if (t && !bad) tell = setTimeout(() => { said.hidden = true; }, 6000); };
+    const say = (t, bad, stay) => { clearTimeout(tell); said.hidden = !t; said.textContent = t; said.classList.toggle('bad', !!bad); if (t && !bad && !stay) tell = setTimeout(() => { said.hidden = true; }, 6000); };
     const sure = (on) => { $('[data-rm]', rm).hidden = on; $('[data-sure]', rm).hidden = !on; $('[data-keep]', rm).hidden = !on; };
     const show = (k) => {
       if (!list.length) return popClose(pop);
@@ -198,14 +199,16 @@ STORE.ready.then(function () {
     const size = (file) => new Promise((ok) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { ok([im.naturalWidth, im.naturalHeight]); URL.revokeObjectURL(u); }; im.onerror = () => { ok([0, 0]); URL.revokeObjectURL(u); }; im.src = u; });
     input.addEventListener('change', async () => {
       const files = [...input.files]; if (!files.length) return; input.disabled = true; share.classList.add('wait');
-      let bad = '', good = 0;
+      let bad = '', good = 0, at = 0;
       for (const f of files) {
-        say(files.length === 1 ? 'Saving your photo...' : `Saving photo ${good + 1} of ${files.length}...`);
-        try { const [w, h] = await size(f), k = Math.min(1, 1600 / Math.max(w, h, 1)); bad = await GALLERY.add(await UI.shrink(f, 1600, false), await UI.shrink(f, 640, false), Math.round(w * k), Math.round(h * k)); } catch (e) { bad = e.message; }
-        if (bad) break; good++;
+        at++; say(files.length === 1 ? 'Saving your photo...' : `Saving photo ${at} of ${files.length}...`, false, true);
+        let made; try { const [w, h] = await size(f), k = Math.min(1, 1600 / Math.max(w, h, 1)); made = [await UI.shrink(f, 1600, false), await UI.shrink(f, 640, false), Math.round(w * k), Math.round(h * k)]; } catch (e) { bad = e.message; continue; } // a file this browser can not open: the others still go
+        let no; try { no = await GALLERY.add(...made); } catch (e) { no = e.message; }
+        if (no) { bad = no; break; } // the site said no (full, too fast, no connection): it would say the same to the rest
+        good++;
       }
       input.disabled = false; share.classList.remove('wait'); input.value = '';
-      say(bad ? (good ? `${good} saved. ${bad}` : bad) : good === 1 ? 'Photo added.' : `${good} photos added.`, !!bad);
+      say(bad ? (good ? `${good} of ${files.length} saved. ${bad}` : bad) : good === 1 ? 'Photo added.' : `${good} photos added.`, !!bad);
       if (good) lenis.scrollTo(0, { duration: 0.6 });
     });
     draw(); document.addEventListener('store', draw);
@@ -238,7 +241,7 @@ STORE.ready.then(function () {
       return job;
     };
     const show = () => {
-      const t = tierOf(state.level), want = fit(state.keep && jobs[state.keep].tier === t ? state.keep : state.job, t); state.job = want;
+      const t = tierOf(state.level), want = fit(state.keep || state.job, t); state.job = want;
       const opts = Object.keys(jobs).filter((j) => jobs[j].tier === t);
       if (box.dataset.t !== String(t)) { box.dataset.t = t; box.innerHTML = opts.map((j) => `<button type="button" data-j="${j}">${icon(j)}${jobs[j].name}</button>`).join(''); gsap.from($$('button', box), { y: 18, opacity: 0, duration: 0.4, ease: 'power3.out', stagger: 0.03, clearProps: 'all' }); }
       $$('button', box).forEach((b) => { b.classList.toggle('on', b.dataset.j === state.job); b.setAttribute('aria-pressed', b.dataset.j === state.job); });
@@ -314,7 +317,7 @@ STORE.ready.then(function () {
       $('.mo h2').textContent = m.toLocaleDateString('en-US', { ...U, month: 'long', year: 'numeric' });
       grid.innerHTML = [...Array(len)].map((_, i) => {
         const d = iso(new Date(Date.UTC(y, mo, i + 1))), w = taken[d], q = asked[d], past = d <= today, full = label(d, { weekday: 'long', month: 'long', day: 'numeric' });
-        return `<button type="button" data-d="${d}" style="${i ? '' : `grid-column:${m.getUTCDay() + 1}`}" class="${w ? 'taken' : q ? 'asked' : ''}${d === day ? ' on' : ''}" ${past || w ? 'disabled' : ''} aria-pressed="${d === day}" aria-label="${full}${w ? ', ' + esc(w.title) + ' confirmed' : q ? ', a request is waiting' : ''}"><b>${i + 1}</b>${w ? `<small>${WAR.has(w, b) ? 'vs ' + foe(w, b) : 'You vs ' + foe(w, a)}</small>` : q ? '<small>Waiting</small>' : ''}</button>`;
+        return `<button type="button" data-d="${d}" style="${i ? '' : `grid-column:${m.getUTCDay() + 1}`}" class="${w ? 'taken' : q ? 'asked' : ''}${d === day ? ' on' : ''}" ${past || w ? 'disabled' : ''} aria-pressed="${d === day}" aria-label="${full}${w ? ', ' + esc(w.title) + ' confirmed' : q ? ', a request is waiting' : ''}"><b>${i + 1}</b>${w ? `<small>${WAR.has(w, a) ? 'You vs ' + foe(w, a) : 'vs ' + foe(w, b)}</small>` : q ? '<small>Waiting</small>' : ''}</button>`;
       }).join('');
       $('[data-step="-1"]').disabled = step === 0; $('[data-step="1"]').disabled = step === LAST;
       if (dir) gsap.from($$('button', grid), { x: 46 * dir, opacity: 0, duration: 0.45, ease: 'expo.out', stagger: 0.008, clearProps: 'transform,opacity' });
@@ -379,7 +382,8 @@ STORE.ready.then(function () {
     };
     $('.lead').addEventListener('click', (e) => {
       const b = e.target.closest('[data-do]'); if (!b) return; const k = b.dataset.do, id = b.dataset.id;
-      if (k === 'remove' && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Remove for good?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Remove'; } }, 4000); return; }
+      if (k === 'remove' && b.dataset.sure && Date.now() - b.dataset.sure < 800) return;
+      if (k === 'remove' && !b.dataset.sure) { b.dataset.sure = Date.now(); b.textContent = 'Remove for good?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Remove'; } }, 4000); return; }
       const w = [...WAR.waiting('conquer'), ...WAR.confirmed()].find((x) => x.id === id), g = GUILD.get(id), pl = [...TEAM.waiting(), ...TEAM.list()].find((x) => x.id === id), who = esc(w ? w.title : pl ? pl.name : g ? g.name : '');
       busy(b, async () => {
         const bad = await { promote: () => TEAM.role(id, 'officer'), demote: () => TEAM.role(id, ''), accept: () => TEAM.answer(id, 'accepted'), turndown: () => TEAM.answer(id, 'declined'), approve: () => GUILD.answer(id, 'approved'), refuse: () => GUILD.answer(id, 'declined'), remove: () => GUILD.answer(id, 'removed'), unlock: () => GUILD.unlock(id, true), lock: () => GUILD.unlock(id, false), confirmed: () => WAR.answer(id, 'confirmed'), declined: () => WAR.answer(id, 'declined'), takedown: () => WAR.answer(id, 'declined') }[k]();
