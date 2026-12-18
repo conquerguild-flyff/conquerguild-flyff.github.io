@@ -5,7 +5,7 @@
 //   * it sends every change to the server, which decides whether that person may make it.
 // Every change is a promise for '' when it worked, or for a sentence to show when it did not.
 // Loaded before every other script, so the first answer is already on its way while the rest loads.
-const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
+const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
   const API = 'https://opegmfknzprpukrltjjd.supabase.co';
   // the site's public key: it opens nothing by itself, the database checks every request against the signed-in person
   const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9wZWdtZmtuenBycHVrcmx0ampkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MjkxNzMsImV4cCI6MjExMzEwNTE3M30.ZCSOOMnM5ds9-tYiM7wC5aywWfhS6aCkLjsJcHlQnQQ';
@@ -81,7 +81,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
   /* ───────── the copy this visitor may see ───────── */
   const GID = /\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : null; // on a guild's page its long lists come along
   const WID = /\/match(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('w') || null : null; // on a war's page the line-ups of an older war come along
-  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [] });
+  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [] });
   const sigOf = (s) => JSON.stringify({ ...s, now: 0 });
   let snap = blank(), fresh = false, cur = null, next = null;
   const ping = () => document.dispatchEvent(new Event('store'));
@@ -149,6 +149,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
     id: () => snap.me, boss: () => snap.me === 'conquer', lead: () => !!snap.lead, guild: myGuild, // lead: our guild leader, who alone hands out the officer role
     can: () => { const g = myGuild(); return !!g && g.status === 'approved'; }, // may ask for wars
     talks: () => !!snap.chatas || ME.can(),                                     // may write in the chat: our staff, our accepted members, leaders of approved guilds
+    shares: () => snap.me === 'conquer' || (ME.player() || {}).status === 'accepted', // may add photos to the Gallery page
     player: () => snap.players.find((p) => p.mine) || null,                     // their own application or member card
     user: () => snap.user,                                                      // { discord, shown, avatar } once signed in with Discord
     chatAs: () => snap.chatas || '',                                            // how their chat lines are signed, [CONQ]derf, if they may write
@@ -240,10 +241,27 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
   };
 
   /* ───────── chat: everyone reads, approved guilds write, our staff can delete ───────── */
+  /* ───────── the Gallery page: our accepted members and our staff add photos, only our leader and officers remove them ───────── */
+  const pathOf = (url) => url.slice(PICS.length).split('?')[0];
+  const GALLERY = {
+    list: () => snap.gallery.map((p) => ({ ...p, bigUrl: PICS + p.big, smallUrl: PICS + p.small })),
+    // big and small: the photo and a small copy for the wall, both already made small enough to keep. Answers '' or a sentence
+    add: async (big, small, w, h) => {
+      const nm = () => 'g-' + [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      const full = (r) => (r.bad === OFF || r.bad === SIGN ? r.bad : 'That photo could not be saved. If you have shared a lot of photos already, ask an officer to remove an old one first.');
+      const a = await upload(nm(), big); if (a.bad) return full(a);
+      const b = await upload(nm(), small); if (b.bad) { unload(a.url); return full(b); }
+      const bad = await change('gallery_add', { p_big: pathOf(a.url), p_small: pathOf(b.url), p_w: w, p_h: h });
+      if (bad) { unload(a.url); unload(b.url); } return bad;
+    },
+    // takes it off the page, then its two files out of the storage (the server lets our staff delete them once it is off the page)
+    drop: async (id) => { const p = snap.gallery.find((x) => x.id === id); const bad = await change('gallery_drop', { p_id: id }); if (!bad && p) { unload(PICS + p.big); unload(PICS + p.small); } return bad; },
+  };
+
   const CHAT = {
     list: () => snap.chat.map((m) => ({ ...m, guild: find(m.from) })),
     say: (text) => change('chat_say', { p_text: text }),
     drop: (cid) => change('chat_drop', { p_cid: cid }),
   };
-  return { STORE, WAR, GUILD, CHAT, TEAM, ME };
+  return { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY };
 })();

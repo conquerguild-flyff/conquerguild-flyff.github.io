@@ -39,6 +39,6 @@ Hugot means a player pulled in from outside the guild for one war. Each side can
 - [Which class to pick](https://conquerguild-flyff.github.io/guide-classes): The eight classes compared: HP per level, attack speed, critical rate and block, with the role each one plays.
 - [Job changes by level](https://conquerguild-flyff.github.io/guide-jobs): Every job path from Vagrant to the third job. Jobs change at levels 15, 60 and 165.
 - [Dungeons by level](https://conquerguild-flyff.github.io/guide-dungeons): Every dungeon, boss and guild run by level, with difficulty and waiting time.
-- [Gallery](https://conquerguild-flyff.github.io/gallery): Official Flyff Universe artwork picked by the guild.
+- [Gallery](https://conquerguild-flyff.github.io/gallery): Photos shared by CONQUER members: guild wars, boss fights and good times. Accepted members add photos; only the guild leader and officers remove them.
 
 Flyff Universe characters, artwork and icons: Copyright Gala Lab Corp. All rights reserved.

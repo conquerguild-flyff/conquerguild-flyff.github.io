@@ -150,12 +150,55 @@ STORE.ready.then(function () {
 
   /* ───────── gallery ───────── */
   if (page === 'gallery') {
-    const shots = $$('.wall button'), pop = $('#light'), img = $('img', pop), cap = $('.ctl span', pop); let i = 0;
-    const show = (k) => { i = (k + shots.length) % shots.length; const t = $('img', shots[i]); img.src = t.src.replace('-s.webp', '-l.webp'); img.alt = t.alt; cap.textContent = `${t.alt}, ${i + 1} of ${shots.length}`; img.style.animation = 'none'; void img.offsetWidth; img.style.animation = ''; };
-    shots.forEach((b, k) => b.addEventListener('click', () => { show(k); popOpen(pop); }));
+    // the photos come from the database: our accepted members and our staff add them, only our leader and officers remove them
+    const wall = $('.wall'), none = $('.wallnone'), share = $('.share'), input = $('#gp'), said = $('.gsaid'), pop = $('#light'), img = $('img', pop), cap = $('.ctl span', pop), rm = $('.rm', pop);
+    let list = [], i = 0, sig = '', first = true, tell = 0;
+    const say = (t, bad) => { clearTimeout(tell); said.hidden = !t; said.textContent = t; said.classList.toggle('bad', !!bad); if (t && !bad) tell = setTimeout(() => { said.hidden = true; }, 6000); };
+    const sure = (on) => { $('[data-rm]', rm).hidden = on; $('[data-sure]', rm).hidden = !on; $('[data-keep]', rm).hidden = !on; };
+    const show = (k) => {
+      if (!list.length) return popClose(pop);
+      i = (k + list.length) % list.length; const p = list[i];
+      img.src = p.bigUrl; img.alt = `Photo shared by ${p.by || 'a member'}`; cap.textContent = `Shared by ${p.by || 'a member'}, ${i + 1} of ${list.length}`;
+      rm.hidden = !ME.boss(); sure(false); img.style.animation = 'none'; void img.offsetWidth; img.style.animation = '';
+      return undefined;
+    };
+    const draw = () => {
+      const can = ME.shares(), now = GALLERY.list(), s2 = JSON.stringify([now.map((p) => [p.id, p.by]), can, ME.boss()]);
+      share.hidden = !can;
+      if (s2 === sig) return; sig = s2;
+      const open = pop.classList.contains('on') && list[i] ? list[i].id : null; list = now;
+      wall.innerHTML = list.map((p, k) => `<button type="button" data-k="${k}" aria-label="Open the photo shared by ${esc(p.by || 'a member')}"><img src="${esc(p.smallUrl)}"${p.w && p.h ? ` width="${p.w}" height="${p.h}"` : ''} alt="Photo shared by ${esc(p.by || 'a member')}" loading="lazy"></button>`).join('');
+      none.hidden = !!list.length; wall.classList.add('on');
+      none.innerHTML = can ? 'No photos yet. Share the first one with <b>Add photos</b>.' : 'No photos yet. Our members will share them here.';
+      if (open) { const k = list.findIndex((p) => p.id === open); if (k < 0) popClose(pop); else show(k); } // someone removed it, or the list moved
+      if (first && list.length) { first = false; gsap.from($$('button', wall), { y: 60, opacity: 0, duration: 0.9, ease: 'expo.out', stagger: 0.04, delay: 0.3, clearProps: 'transform,opacity' }); }
+      ScrollTrigger.refresh();
+    };
+    wall.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) { show(+b.dataset.k); popOpen(pop); } });
     $('[data-prev]', pop).addEventListener('click', () => show(i - 1)); $('[data-next]', pop).addEventListener('click', () => show(i + 1));
     window.addEventListener('keydown', (e) => { if (!pop.classList.contains('on')) return; if (e.key === 'ArrowLeft') show(i - 1); if (e.key === 'ArrowRight') show(i + 1); });
-    gsap.from(shots, { y: 60, opacity: 0, duration: 0.9, ease: 'expo.out', stagger: 0.04, delay: 0.5, clearProps: 'transform,opacity' });
+    $('[data-rm]', rm).addEventListener('click', () => { sure(true); $('[data-keep]', rm).focus(); });
+    $('[data-keep]', rm).addEventListener('click', () => { sure(false); $('[data-rm]', rm).focus(); });
+    $('[data-sure]', rm).addEventListener('click', (e) => busy(e.currentTarget, async () => {
+      const p = list[i]; if (!p) return; const bad = await GALLERY.drop(p.id);
+      if (bad) { sure(false); cap.textContent = bad; return; }
+      say('Photo removed.'); if (pop.classList.contains('on') && list[i] && list[i].id === p.id) popClose(pop);
+    }));
+    // a picture from a phone or the game can be very big: each one is made smaller here first, a photo and a small copy for the wall
+    const size = (file) => new Promise((ok) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { ok([im.naturalWidth, im.naturalHeight]); URL.revokeObjectURL(u); }; im.onerror = () => { ok([0, 0]); URL.revokeObjectURL(u); }; im.src = u; });
+    input.addEventListener('change', async () => {
+      const files = [...input.files]; if (!files.length) return; input.disabled = true; share.classList.add('wait');
+      let bad = '', good = 0;
+      for (const f of files) {
+        say(files.length === 1 ? 'Saving your photo...' : `Saving photo ${good + 1} of ${files.length}...`);
+        try { const [w, h] = await size(f), k = Math.min(1, 1600 / Math.max(w, h, 1)); bad = await GALLERY.add(await UI.shrink(f, 1600, false), await UI.shrink(f, 640, false), Math.round(w * k), Math.round(h * k)); } catch (e) { bad = e.message; }
+        if (bad) break; good++;
+      }
+      input.disabled = false; share.classList.remove('wait'); input.value = '';
+      say(bad ? (good ? `${good} saved. ${bad}` : bad) : good === 1 ? 'Photo added.' : `${good} photos added.`, !!bad);
+      if (good) lenis.scrollTo(0, { duration: 0.6 });
+    });
+    draw(); document.addEventListener('store', draw);
   }
 
   /* ───────── guides: tools/build.js already wrote them into the page with js/views.js, so here they only move ───────── */

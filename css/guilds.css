@@ -464,3 +464,21 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
 @media (max-width: 767px) {
   .lbs .h2 { font-size: 18.5vw; }   /* "Leaderboard" is a longer word than the other section titles */
 }
+
+/* the Gallery page: photos from our members */
+.share { flex: none; position: relative; }
+.share input.vh { width: 1px; height: 1px; padding: 0; border: 0; left: 0; top: 0; }   /* the file picker stays out of sight behind its button (the file-input look above would make it full width) */
+.share .cta { cursor: pointer; }
+.share .vh:focus-visible + .cta { outline: 3px solid var(--orchid); outline-offset: 3px; }
+.share.wait .cta { opacity: 0.6; pointer-events: none; }
+.gsaid { margin: 0 var(--pad) calc(24 * var(--u) + 8px); max-width: 720px; }
+.wall:empty { min-height: calc(220px + 200 * var(--u)); }   /* room kept for the photos while they come in, so the page does not jump */
+.wall.on:empty { min-height: 0; padding-bottom: 0; }
+.wallnone { padding: 0 var(--pad) calc(120 * var(--u)); font-size: 19px; color: var(--haze); }
+.light .rm { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 18px; padding-top: 14px; }
+.light .rm .textlink { color: #fff; }
+@media (max-width: 767px) {
+  .share { margin-top: 18px; }
+  .wall:empty { min-height: 260px; }
+  .wallnone { padding-bottom: 80px; }
+}
