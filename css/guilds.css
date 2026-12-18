@@ -482,3 +482,9 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
   .wall:empty { min-height: 260px; }
   .wallnone { padding-bottom: 80px; }
 }
+
+/* a guild war's result as the news (pages.js VIEW): the winner set big on News and events (long guild names shrink to fit), and a "Latest result" line under the next war */
+.bigcount .res { flex: 1; min-width: 0; container-type: inline-size; }
+.bigcount .res h2 { white-space: nowrap; font-size: min(clamp(76px, calc(220 * var(--u)), 270px), calc(100cqw / (var(--n) * 0.47))); }
+.bigcount .say .last, .bout .last { display: block; margin-top: 12px; font-weight: 500; }
+.bout .last { color: #ddd3ee; font-size: 15px; }

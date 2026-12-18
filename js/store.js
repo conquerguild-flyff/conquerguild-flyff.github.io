@@ -212,7 +212,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
   const table = () => { const t = Object.fromEntries((snap.table || []).map((r) => [r.g, r])); return [HOME, ...snap.guilds.filter((g) => g.status === 'approved')].map((g) => { const r = t[g.id] || {}; return { g, w: r.w || 0, d: r.d || 0, l: r.l || 0 }; }).sort((x, y) => (y.w + y.d + y.l ? 1 : 0) - (x.w + x.d + x.l ? 1 : 0) || y.w - x.w || x.l - y.l || y.d - x.d || (y.g.home ? 1 : 0) - (x.g.home ? 1 : 0) || x.g.name.localeCompare(y.g.name)); };
   // A war against a guild that is not on this site (w.foe holds its name) is in the database like any other: its B side is made here,
   // with foe: true, and CONQUER's leader and officers report its result alone (db/schema.sql, war_result)
-  const ahead = confirmed; // every war still to come today or later
+  const ahead = () => confirmed().filter((w) => !WAR.winner(w)); // every war still to come today or later, or under way: once its result is in, a war is over
   const upNext = () => { const all = ahead(); return all.find((w) => w.home) || all[0] || null; }; // ours first
   const WAR = {
     time, dayOf, hourText, date, clock, when, confirmed, ahead, next: upNext, has, esc,
@@ -228,7 +228,10 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
     mvpOf: (w, gid) => (w.mvp || {})[gid] || '',
     result: (wid, won) => change('war_result', { p_wid: wid, p_won: won }),
     mvp: (wid, name, gid) => change('war_mvp', { p_wid: wid, p_name: name, ...(gid ? { p_gid: gid } : {}) }), // gid: the other side, only against a guild that is not on this site
-    others: () => { const t = upNext(); return confirmed().filter((w) => !t || w.id !== t.id); },
+    others: () => { const t = upNext(); return ahead().filter((w) => !t || w.id !== t.id); },
+    // the newest guild war result of the last 7 days, ours first: the news on the front page and on News and events
+    latest: () => { const since = Date.now() - 7 * 24 * H, l = [...confirmed(), ...past()].filter((w) => WAR.winner(w) && w.at > since).sort((x, y) => y.at - x.at); return l.find((w) => w.home) || l[0] || null; },
+    told: (w) => { const x = WAR.winner(w); return !x ? '' : x === 'draw' ? 'Draw' : `${(w.A.id === x ? w.A : w.B).name} won`; }, // DEFIANT won
     waiting: (gid) => pick('waiting').filter((w) => w.b === gid), // they have to answer these
     sent: (gid) => pick('waiting').filter((w) => w.a === gid),
     ask: (d) => change('war_ask', { p_to: d.to, p_at: d.at, p_note: d.note || '', p_mins: d.mins || 60, p_regroup: d.regroup || 0, p_place: d.place || '', p_spawn: d.spawn || '', p_rules: d.rules || [] }),
