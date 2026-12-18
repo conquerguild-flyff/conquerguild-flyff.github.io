@@ -229,8 +229,9 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
     result: (wid, won) => change('war_result', { p_wid: wid, p_won: won }),
     mvp: (wid, name, gid) => change('war_mvp', { p_wid: wid, p_name: name, ...(gid ? { p_gid: gid } : {}) }), // gid: the other side, only against a guild that is not on this site
     others: () => { const t = upNext(); return ahead().filter((w) => !t || w.id !== t.id); },
-    // the newest guild war result of the last 7 days, ours first: the news on the front page and on News and events
-    latest: () => { const since = Date.now() - 7 * 24 * H, l = [...confirmed(), ...past()].filter((w) => WAR.winner(w) && w.at > since).sort((x, y) => y.at - x.at); return l.find((w) => w.home) || l[0] || null; },
+    // the newest guild war result, ours first: the news on the front page and on News and events. It stays there until a newer result
+    // replaces it (Alfred, 2026-12-18: "it should always be like that after the war the result should be shown in news and front page")
+    latest: () => { const l = [...confirmed(), ...past()].filter((w) => WAR.winner(w)).sort((x, y) => y.at - x.at); return l.find((w) => w.home) || l[0] || null; },
     told: (w) => { const x = WAR.winner(w); return !x ? '' : x === 'draw' ? 'Draw' : `${(w.A.id === x ? w.A : w.B).name} won`; }, // DEFIANT won
     waiting: (gid) => pick('waiting').filter((w) => w.b === gid), // they have to answer these
     sent: (gid) => pick('waiting').filter((w) => w.a === gid),

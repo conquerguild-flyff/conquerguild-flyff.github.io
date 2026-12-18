@@ -29,7 +29,7 @@ STORE.ready.then(function () {
   // a war's result for the news: who won, and the MVP each side named (MVP: Midknightsnack for CONQUER, Esil for DEFIANT)
   const mvp = (w) => { const l = [w.A, w.B].filter((g) => WAR.mvpOf(w, g.id)).map((g) => `${esc(WAR.mvpOf(w, g.id))} for ${esc(g.name)}`); return l.length ? `MVP: ${l.join(', ')}` : ''; };
   const last = (r) => `Latest result: ${esc(r.title)}, ${esc(WAR.told(r))}.${mvp(r) ? ` ${mvp(r)}.` : ''}`;
-  // w: the next war that is not over yet (on: it has started); r: the newest result of the last 7 days. Once a war's result is in, it is news, not "on".
+  // w: the next war that is not over yet (on: it has started); r: the newest result, shown until a newer one replaces it. Once a war's result is in, it is news, not "on".
   const VIEW = {
     hero: (w, on, r) => (w ? `<span>${on ? 'Guild war today' : 'Next guild war in'}</span>${on ? '<b>It has started</b>' : '<b role="timer" data-count="all">00:00:00:00</b>'}<a class="vsl" href="${link(w)}">${esc(w.title)}</a><span>${WAR.when(w.at)}</span>`
       : r ? `<span>Latest guild war, ${WAR.date(r.at)}</span><b>${esc(WAR.told(r))}</b><a class="vsl" href="${link(r)}">${esc(r.title)}</a>${mvp(r) ? `<span>${mvp(r)}</span>` : ''}` : '<span>Guild war</span><b>No date yet</b><span>Is your guild up for it?</span>'),
