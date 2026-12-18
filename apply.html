@@ -21,8 +21,8 @@
 <script type="application/ld+json">[{"@context":"https://schema.org","@type":"Organization","@id":"https://conquerguild-flyff.github.io/#guild","name":"CONQUER","url":"https://conquerguild-flyff.github.io/","logo":"https://conquerguild-flyff.github.io/img/logo-l.webp","image":"https://conquerguild-flyff.github.io/img/og.jpg","description":"CONQUER is a casual Flyff Universe guild. It plays for fun, welcomes every class and runs friendly guild wars with other guilds."},{"@context":"https://schema.org","@type":"WebSite","@id":"https://conquerguild-flyff.github.io/#site","name":"CONQUER","url":"https://conquerguild-flyff.github.io/","inLanguage":"en","publisher":{"@id":"https://conquerguild-flyff.github.io/#guild"}},{"@context":"https://schema.org","@type":"WebPage","@id":"https://conquerguild-flyff.github.io/apply#page","url":"https://conquerguild-flyff.github.io/apply","name":"Apply to join CONQUER, a Flyff Universe guild","description":"Apply to CONQUER, a Flyff Universe guild. Tell us your character, level and class, and an officer will message you on Discord.","inLanguage":"en","isPartOf":{"@id":"https://conquerguild-flyff.github.io/#site"},"about":{"@id":"https://conquerguild-flyff.github.io/#guild"},"primaryImageOfPage":"https://conquerguild-flyff.github.io/img/og.jpg"},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://conquerguild-flyff.github.io/"},{"@type":"ListItem","position":2,"name":"Apply","item":"https://conquerguild-flyff.github.io/apply"}]}]</script>
 <link rel="icon" href="img/icon.png">
 <link rel="preconnect" href="https://opegmfknzprpukrltjjd.supabase.co" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=e39c6c1f">
-<link rel="stylesheet" href="css/guilds.css?v=78b11adb">
+<link rel="stylesheet" href="css/site.css?v=92bc904d">
+<link rel="stylesheet" href="css/guilds.css?v=48b5895f">
 <noscript><style>.gate{display:none}html .lbs:not(.on)>:not([data-table]){display:block}</style></noscript>
 </head>
 <body data-page="apply">
@@ -40,7 +40,7 @@
 <section class="apply nodc">
   <div class="dcfirst">
     <h2 class="tall">Sign in with Discord first</h2>
-    <p>To apply to CONQUER you sign in with your Discord account. It is one click, and there is no new password to make.</p>
+    <p>To apply to CONQUER, or to another guild on this site, you sign in with your Discord account. It is one click, and there is no new password to make.</p>
     <ul>
       <li><b>Your application is really yours</b>Nobody else can apply under your name.</li>
       <li><b>You can come back for our answer</b>Sign in again on any device and this page shows where your application stands.</li>
@@ -52,6 +52,7 @@
   </div>
   <form novalidate hidden>
     <p class="said mnote" hidden>You are already in CONQUER. Saving updates your card straight away, with no new approval.</p>
+    <fieldset class="gpick" hidden><legend>Which guild are you joining?</legend><p class="hint">Only guilds on this site are listed. The leader of the guild you pick, or one of their officers, answers you on Discord.</p><div class="gopts" role="group" aria-label="Guild"></div><span class="err" id="e-gpick" role="alert"></span></fieldset>
     <div class="two">
       <div><label class="q" for="ign">Your in-game name</label><input id="ign" name="ign" type="text" maxlength="64" autocomplete="off" aria-describedby="e-ign"><span class="err" id="e-ign" role="alert"></span></div>
       <div><label class="q" for="dc">Your Discord name</label><input id="dc" name="dc" type="text" readonly aria-describedby="h-dc"><p class="hint" id="h-dc">From your Discord sign-in.</p></div>
@@ -63,7 +64,7 @@
     <fieldset><legend>Your class</legend><div class="jobs" role="group" aria-label="Class"></div></fieldset>
     <fieldset><legend>When do you usually play?</legend><p class="hint">Philippine time. Pick as many as you like.</p><div class="chips" data-k="play"><button type="button" aria-pressed="false">Mornings</button><button type="button" aria-pressed="false">Afternoons</button><button type="button" aria-pressed="false">Evenings</button><button type="button" aria-pressed="false">Late nights</button><button type="button" aria-pressed="false">Weekends</button></div><span class="err" id="e-play" role="alert"></span></fieldset>
     <fieldset><legend>What do you want to do with us?</legend><div class="chips" data-k="want"><button type="button" aria-pressed="false">Guild wars</button><button type="button" aria-pressed="false">Dungeons</button><button type="button" aria-pressed="false">Leveling</button><button type="button" aria-pressed="false">Just hang out</button></div></fieldset>
-    <fieldset><label class="q" for="msg">Anything else?</label><p class="hint">Past guilds, friends already in CONQUER, or why you picked us.</p><textarea id="msg" name="msg" rows="4" maxlength="600"></textarea></fieldset>
+    <fieldset><label class="q" for="msg">Anything else?</label><p class="hint" id="h-msg">Past guilds, friends already in CONQUER, or why you picked us.</p><textarea id="msg" name="msg" rows="4" maxlength="600"></textarea></fieldset>
     <button class="cta" type="submit">Send my application</button>
   </form>
   <div class="done" hidden aria-live="polite"></div>
@@ -83,14 +84,14 @@
   <p class="legal">CONQUER is a fan-made guild site and is not run by Gala Lab. Flyff Universe characters, artwork and icons: Copyright &copy; Gala Lab Corp. All rights reserved.</p>
   <div class="giant tall" aria-hidden="true"><span>C</span><span>O</span><span>N</span><span>Q</span><span>U</span><span>E</span><span>R</span></div>
 </footer>
-<script src="js/store.js?v=c1722e52"></script>
+<script src="js/store.js?v=dba951b7"></script>
 <script src="js/gsap.min.js?v=b2cff385"></script>
 <script src="js/ScrollTrigger.min.js?v=c07f2876"></script>
 <script src="js/lenis.min.js?v=b06bd3e8"></script>
 <script src="js/data.js?v=7a36b53b"></script>
 <script src="js/views.js?v=c8e12693"></script>
 <script src="js/site.js?v=7597d423"></script>
-<script src="js/guilds.js?v=b32ed537"></script>
-<script src="js/pages.js?v=c914b3a3"></script>
+<script src="js/guilds.js?v=cc2c4eb7"></script>
+<script src="js/pages.js?v=8bbb3ec8"></script>
 </body>
 </html>

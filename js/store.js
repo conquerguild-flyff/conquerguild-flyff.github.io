@@ -81,7 +81,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
   /* ───────── the copy this visitor may see ───────── */
   const GID = /\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : null; // on a guild's page its long lists come along
   const WID = /\/match(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('w') || null : null; // on a war's page the line-ups of an older war come along
-  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], asks: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [] });
+  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [] });
   const sigOf = (s) => JSON.stringify({ ...s, now: 0 });
   let snap = blank(), fresh = false, cur = null, next = null;
   const ping = () => document.dispatchEvent(new Event('store'));
@@ -152,7 +152,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
     shares: () => snap.me === 'conquer' || (ME.player() || {}).status === 'accepted', // may add photos to the Gallery page
     player: () => snap.players.find((p) => p.mine) || null,                     // their own application or member card
     user: () => snap.user,                                                      // { discord, shown, avatar } once signed in with Discord
-    chatAs: () => snap.chatas || '',                                            // how their chat lines are signed, [CONQ]derf, if they may write
+    chatAs: () => snap.chatas || '',
+    helps: () => snap.guilds.filter((g) => g.helps && !g.mine && g.status === 'approved'), // the other guilds whose leader named them an officer: they answer its applications                                            // how their chat lines are signed, [CONQ]derf, if they may write
     signIn, signOut,
   };
 
@@ -180,9 +181,9 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
     },
     drop: async (gid, kind, iid) => { const g = find(gid), old = kind === 'photos' && g ? (g.photos.find((x) => x.id === iid) || {}).src : ''; const bad = await change('guild_drop', { p_gid: gid, p_kind: kind, p_iid: iid }); if (!bad && old) unload(old); return bad; },
     apply: (gid, d) => change('guild_apply', { p_gid: gid, p_item: d }),
-    // applications to other guilds that wait for CONQUER's leader or an officer (the server sends them to our staff only)
-    asks: () => (snap.asks || []).map((a) => ({ ...a, G: find(a.g) })).filter((a) => a.G),
-    check: (gid, iid, ok) => change('guild_check', { p_gid: gid, p_iid: iid, p_ok: !!ok }),
+    // applications to a guild: its leader and the officers its leader named answer them (the server sends them to those people only)
+    take: (gid, iid, ok) => change('guild_take', { p_gid: gid, p_iid: iid, p_ok: !!ok }),       // accepted: onto that guild's Members tab
+    officer: (gid, dc, add) => change('guild_officer', { p_gid: gid, p_name: dc, p_add: !!add }), // the leader names an officer by Discord name, or takes one off
   };
 
   /* ───────── CONQUER's own players: apply, get accepted, then put up your own picture ───────── */

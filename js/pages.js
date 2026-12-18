@@ -105,14 +105,13 @@ STORE.ready.then(function () {
       draw(true); const m = open && pop.classList.contains('on') && TEAM.list().find((x) => x.id === open.id); if (!m || sigOf(m) === open.sig) return;
       const inside = pop.contains(document.activeElement); paint(m, open.col); if (inside) { const x = $('.x', pop); x && x.focus({ preventScroll: true }); } // the open card follows what the server says now
     });
-    // our leader and officers: what waits for them on the leader page. New players for CONQUER, and players applying to other guilds (CONQUER checks those first)
-    const wnote = $('.waitnote'), wp = $('[data-w="players"]', wnote), wa = $('[data-w="asks"]', wnote);
+    // our leader and officers: the new players waiting for them on the leader page
+    const wnote = $('.waitnote'), wp = $('[data-w="players"]', wnote);
     const waiting = () => {
-      if (!wnote || !wp || !wa) return; // a members page cached from before this version: leave it as it is
-      const boss = ME.boss(), n = boss ? TEAM.waiting().length : 0, k = boss ? GUILD.asks().length : 0;
-      wnote.hidden = !n && !k; wp.hidden = !n; wa.hidden = !k;
+      if (!wnote || !wp) return; // a members page cached from before this version: leave it as it is
+      const n = ME.boss() ? TEAM.waiting().length : 0;
+      wnote.hidden = !n; wp.hidden = !n;
       if (n) wp.textContent = `${n} ${n === 1 ? 'player' : 'players'} waiting for approval`;
-      if (k) wa.textContent = `${k} ${k === 1 ? 'player' : 'players'} waiting to join another guild`;
     };
     waiting(); document.addEventListener('store', waiting);
     if (params.get('m')) setTimeout(() => { const from = TEAM.list().find((m) => m.id === params.get('m')); if (from) card(from, 'violet'); }, 900); // came from the front page: looked up as it opens, so it shows what the server said last
@@ -241,6 +240,19 @@ STORE.ready.then(function () {
   if (page === 'apply') {
     const sec = $('.apply'), gate = $('.dcfirst', sec), f = $('form', sec), done = $('.done', sec), range = $('#lv'), num = $('#lvn'), box = $('.jobs'), panel = $('.card .panel'), mnote = $('.mnote', f), sendb = $('[type=submit]', f);
     const state = { job: byId[params.get('class')] ? params.get('class') : 'knight', level: 60, play: [], want: [] }; let edit = false, mine = null, part = null, saved = false;
+    // which guild: CONQUER, or another guild on this site whose full page is open. That guild's leader or one of their officers answers on Discord.
+    // A CONQUER member, or someone whose CONQUER application is in, uses this form for CONQUER only (another guild's Apply tab still works for them).
+    const gp = $('.gpick', f), gopts = gp && $('.gopts', gp), mh = $('#h-msg'), MH = mh ? mh.textContent : ''; let to = params.get('g') || 'conquer', sentG = null, optSig = '';
+    const options = () => [GUILD.HOME, ...GUILD.list().filter((g) => g.full === 'yes' && !g.mine && !g.helps)];
+    const target = () => (gp && !gp.hidden ? options().find((g) => g.id === to) || null : GUILD.HOME);
+    const picker = () => {
+      if (!gp) return; // an Apply page cached from before this version: CONQUER only
+      const all = options(), p = ME.player() || mine; gp.hidden = all.length < 2 || !!p;
+      const s = all.map((g) => [g.id, g.name, g.logo, g.color].join('|')).join() + '/' + to;
+      if (s !== optSig) { optSig = s; gopts.innerHTML = all.map((g) => `<button type="button" data-to="${g.id}" class="${g.id === to ? 'on' : ''}" aria-pressed="${g.id === to}">${crest(g).replace(/ alt="[^"]*"/, ' alt=""')}<span>${esc(g.name)}</span></button>`).join(''); }
+      const t = target(); if (mh) mh.textContent = !t || t.home ? MH : `Past guilds, friends already in ${t.name}, or why you picked it.`;
+    };
+    if (gp) gopts.addEventListener('click', (e) => { const b = e.target.closest('[data-to]'); if (!b) return; to = b.dataset.to; $('#e-gpick').textContent = ''; picker(); });
     const tierOf = (l) => (l >= 165 ? 3 : l >= 60 ? 2 : l >= 15 ? 1 : 0);
     const fit = (job, tier) => { // keep the same family when the level moves someone up or down a job
       while (jobs[job].tier > tier) job = jobs[job].from;
@@ -261,14 +273,15 @@ STORE.ready.then(function () {
     const level = (v) => { state.level = Math.min(190, Math.max(1, Math.round(+v) || 1)); show(); };
     const chips = () => $$('.chips').forEach((c) => $$('button', c).forEach((b) => { const on = state[c.dataset.k].includes(b.textContent); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }));
     const fill = (p) => { f.ign.value = p.name; f.msg.value = p.msg || ''; f.gnow.value = p.guild || ''; state.play = [...(p.play || [])]; state.want = [...(p.want || [])]; chips(); state.level = p.level; pick(jobs[p.job] ? p.job : 'vagrant'); }; // their own answers, back in the form
-    const sum = (p) => ['Application to CONQUER', '', `Name: ${p.name}`, `Level: ${p.level}`, `Class: ${jobName(p)}`, `Discord: ${p.discord || ''}`, ...(p.guild ? [`Guild now: ${p.guild}`] : []), `Plays: ${(p.play || []).join(', ')}`, ...((p.want || []).length ? [`Wants to: ${p.want.join(', ')}`] : []), ...(p.msg ? [`Message: ${p.msg}`] : [])].join('\n');
+    const sum = (p, to = 'CONQUER') => [`Application to ${to}`, '', `Name: ${p.name}`, `Level: ${p.level}`, `Class: ${jobName(p)}`, `Discord: ${p.discord || ''}`, ...(p.guild ? [`Guild now: ${p.guild}`] : []), `Plays: ${(p.play || []).join(', ')}`, ...((p.want || []).length ? [`Wants to: ${p.want.join(', ')}`] : []), ...(p.msg ? [`Message: ${p.msg}`] : [])].join('\n');
     const role = () => { // which part this visitor gets: the sign-in notice, the form, "sent", or "you are in" (a member can open the form again to change their details)
-      const u = ME.user(), p = ME.player() || mine, member = !!p && p.status === 'accepted', now = !u ? gate : p && !edit ? done : f, key = [now === gate ? 0 : now === f ? 1 : 2, p ? [p.status, p.name, p.level, p.job, p.msg, p.guild, (p.play || []).join(), (p.want || []).join()] : '', ME.boss(), saved].join();
+      picker(); const u = ME.user(), p = ME.player() || mine, member = !!p && p.status === 'accepted', now = !u ? gate : (p || sentG) && !edit ? done : f, key = [now === gate ? 0 : now === f ? 1 : 2, p ? [p.status, p.name, p.level, p.job, p.msg, p.guild, (p.play || []).join(), (p.want || []).join()] : '', ME.boss(), saved, sentG ? JSON.stringify(sentG) : ''].join();
       [gate, f, done].forEach((el) => { el.hidden = el !== now; }); sec.classList.toggle('nodc', !u); if (u) f.dc.value = u.discord;
       mnote.hidden = !member; sendb.textContent = member ? 'Save my details' : 'Send my application';
       const gq = $('.gnow', f); if (gq) gq.hidden = member; // a member is in CONQUER now: the question about another guild is only for applying
       if (key === part) return; part = key;
-      if (now === done) done.innerHTML = member ? `<h2 class="tall">You are in</h2>${saved ? '<p class="said">Saved. Your card shows your new details.</p>' : ''}<p>Welcome to CONQUER, ${esc(p.name)}. Your card is on the Members page, and you can put your own character picture on it. Levelled up, changed class or renamed in the game? Change your details here, with no new approval.</p><div class="acts"><a class="cta" href="members?m=${p.id}">See my card</a><button class="cta bone" type="button" data-edit>Change my details</button></div>`
+      if (now === done) done.innerHTML = sentG && !p ? `<h2 class="tall">Application sent</h2><p>It went to ${esc(sentG.g.name)}. Their leader or one of their officers reads it and messages you on Discord.</p><pre>${esc(sum(sentG.d, sentG.g.name))}</pre><div class="acts"><button class="cta bone" type="button" data-edit>Change my answers</button><a class="textlink" href="guild?g=${esc(sentG.g.id)}">See the page of ${esc(sentG.g.name)}</a></div>`
+        : member ? `<h2 class="tall">You are in</h2>${saved ? '<p class="said">Saved. Your card shows your new details.</p>' : ''}<p>Welcome to CONQUER, ${esc(p.name)}. Your card is on the Members page, and you can put your own character picture on it. Levelled up, changed class or renamed in the game? Change your details here, with no new approval.</p><div class="acts"><a class="cta" href="members?m=${p.id}">See my card</a><button class="cta bone" type="button" data-edit>Change my details</button></div>`
         : `<h2 class="tall">Application sent</h2><p>An officer reads it and messages you on Discord. Sign in here again on any device to see where it stands.</p><pre>${esc(sum(p))}</pre><div class="acts"><button class="cta bone" type="button" data-edit>Change my answers</button><a class="textlink" href="members">See the Members page</a></div>${ME.boss() ? '<p class="hint">You are CONQUER staff: accept yourself on <a class="textlink" href="leader">the leader page</a> to get your own card.</p>' : ''}`;
       lenis.resize(); ScrollTrigger.refresh();
     };
@@ -286,13 +299,20 @@ STORE.ready.then(function () {
       if (ok.includes(false)) { const first = [f.ign, $('[data-k="play"] button')][ok.indexOf(false)]; first.focus({ preventScroll: true }); lenis.scrollTo(first, { offset: -180 }); return; }
       busy($('[type=submit]', f), async () => {
         const was = ME.player() || mine, member = !!was && was.status === 'accepted'; // a member changes their card; anyone else sends (or sends again) an application
+        const t = target(); if (!t) { err('gpick', 'Pick the guild you are joining.'); lenis.scrollTo(gp, { offset: -180 }); return; }
+        if (!t.home) { // to another guild on this site: it waits on that guild's Apply tab. Sending again replaces the earlier one
+          const d = { name: f.ign.value.trim(), level: state.level, job: state.job, play: [...state.play], want: [...state.want], msg: f.msg.value.trim(), guild: f.gnow.value.trim() }, bad = await GUILD.apply(t.id, d);
+          if (bad) { const at = /guild/i.test(bad) ? 'gpick' : 'ign'; err(at, bad); lenis.scrollTo(at === 'gpick' ? gp : f.ign, { offset: -180 }); return; }
+          sentG = { g: { id: t.id, name: t.name }, d: { ...d, discord: (ME.user() || {}).discord || '' } }; edit = false; role(); lenis.scrollTo('.apply', { offset: -110 });
+          gsap.fromTo(done, { x: -60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: 'expo.out' }); return;
+        }
         const d = { name: f.ign.value.trim(), level: state.level, job: state.job, play: [...state.play], want: [...state.want], msg: f.msg.value.trim(), ...(member ? {} : { guild: f.gnow.value.trim() }) }, bad = await (member ? TEAM.edit(d) : TEAM.apply(d));
         if (bad) { err('ign', bad); lenis.scrollTo(f.ign, { offset: -180 }); return; }
         mine = member ? { ...was, ...d } : { ...d, id: '', status: 'waiting', discord: (ME.user() || {}).discord || '' }; saved = member; edit = false; role(); lenis.scrollTo('.apply', { offset: -110 }); // really saved: the server said so
         gsap.fromTo(done, { x: -60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: 'expo.out' });
       });
     });
-    done.addEventListener('click', (e) => { if (!e.target.closest('[data-edit]')) return; const p = ME.player() || mine; if (p) fill(p); edit = true; saved = false; role(); lenis.scrollTo('.apply', { offset: -110 }); });
+    done.addEventListener('click', (e) => { if (!e.target.closest('[data-edit]')) return; const p = ME.player() || mine || (sentG && sentG.d); if (p) fill(p); edit = true; saved = false; role(); lenis.scrollTo('.apply', { offset: -110 }); });
     if (params.has('details')) { const p = ME.player(); if (p && p.status === 'accepted') { fill(p); edit = true; setTimeout(() => lenis.scrollTo(sec, { offset: -110 }), 900); } } // "Change my details" on the Members page
     role(); document.addEventListener('store', role);
     if (STORE.justIn && ME.user()) setTimeout(() => { lenis.scrollTo(sec, { offset: -110 }); if (!f.hidden) f.ign.focus({ preventScroll: true }); }, 1300); // back from Discord: straight to the form
@@ -362,10 +382,8 @@ STORE.ready.then(function () {
 
   /* ───────── the leader's page: only our leader and officers get in, by their Discord sign-in ───────── */
   if (page === 'leader') {
-    const said = $('.said'), desk = $('.desk'), door = $('.lead .need'), NONE = { report: 'No guild war is waiting for its result.', team: 'No members yet. Accepted players show up here.', players: 'No applications waiting.', guilds: 'No new guilds waiting.', asks: 'Nobody is waiting to join another guild.', waiting: 'No guild war requests waiting.', full: 'Nobody is asking for the full page.', confirmed: 'No guild war is announced right now.', all: 'No other guilds yet.' }; let doors = '';
+    const said = $('.said'), desk = $('.desk'), door = $('.lead .need'), NONE = { report: 'No guild war is waiting for its result.', team: 'No members yet. Accepted players show up here.', players: 'No applications waiting.', guilds: 'No new guilds waiting.', waiting: 'No guild war requests waiting.', full: 'Nobody is asking for the full page.', confirmed: 'No guild war is announced right now.', all: 'No other guilds yet.' }; let doors = '';
     const btn = (what, id, label, quiet, gid) => `<button class="cta${quiet ? ' quiet' : ''}" type="button" data-do="${what}" data-id="${id}"${gid ? ` data-g="${esc(gid)}"` : ''}>${label}</button>`;
-    // a player applying to another guild on that guild's page: CONQUER checks it before that guild's leader sees it
-    const acard = (a) => `<article class="req"><div class="d"><span class="mini panel ${(jobs[a.job] || jobs.vagrant).color}">${face(a)}</span></div><div class="g">${name(a.name)}<p>Level ${a.level} ${jobName(a)}, Discord ${esc(a.discord || '')}</p><p>Wants to join <a class="textlink" href="guild?g=${esc(a.g)}">${esc(a.G.name)}</a></p>${a.msg ? `<p class="nt">${esc(a.msg)}</p>` : ''}</div><div class="b">${btn('letin', a.id, 'Approve', 0, a.g)}${btn('keepout', a.id, 'Decline', 1, a.g)}</div></article>`;
     const gcard = (g, b) => `<article class="req"><div class="d">${crest(g)}</div><div class="g">${name(g.name)}<p>Leader ${esc(g.leader)}, Discord ${esc(g.discord)}</p>${g.about ? `<p class="nt">${esc(g.about)}</p>` : ''}<a class="textlink" href="guild?g=${g.id}">See the page</a></div><div class="b">${b}</div></article>`;
     const pcard = (p) => `<article class="req"><div class="d"><span class="mini panel ${(jobs[p.job] || jobs.vagrant).color}">${face(p)}</span></div><div class="g">${name(p.name)}<p>Level ${p.level} ${jobName(p)}, Discord ${esc(p.discord || '')}</p>${p.guild ? `<p>Guild now: ${esc(p.guild)}</p>` : ''}<p>Plays: ${esc((p.play || []).join(', '))}${(p.want || []).length ? `. Wants: ${esc(p.want.join(', '))}` : ''}</p>${p.msg ? `<p class="nt">${esc(p.msg)}</p>` : ''}</div><div class="b">${btn('accept', p.id, 'Accept')}${btn('turndown', p.id, 'Decline', 1)}</div></article>`;
     // a member, with the one button only our guild leader gets: officer or plain member
@@ -375,7 +393,6 @@ STORE.ready.then(function () {
       report: () => WAR.due('conquer').map((w) => warCard(w, `<a class="cta" href="${link(w)}#result">Who won?</a>`)),
       team: () => TEAM.list().map(mcard),
       guilds: () => GUILD.waiting().map((g) => gcard(g, btn('approve', g.id, 'Approve') + btn('refuse', g.id, 'Decline', 1))),
-      asks: () => GUILD.asks().map(acard),
       waiting: () => WAR.waiting('conquer').map((w) => warCard(w, btn('confirmed', w.id, 'Confirm') + btn('declined', w.id, 'Decline', 1))),
       full: () => GUILD.asking().map((g) => gcard(g, btn('unlock', g.id, 'Unlock full page') + btn('lock', g.id, 'Not now', 1))),
       confirmed: () => WAR.confirmed().map((w) => warCard(w, `<a class="cta quiet" href="${link(w)}">Player lists</a>${btn('takedown', w.id, 'Take it down', 1)}`)),
@@ -404,10 +421,10 @@ STORE.ready.then(function () {
       const b = e.target.closest('[data-do]'); if (!b) return; const k = b.dataset.do, id = b.dataset.id;
       if (k === 'remove' && b.dataset.sure && Date.now() - b.dataset.sure < 800) return;
       if (k === 'remove' && !b.dataset.sure) { b.dataset.sure = Date.now(); b.textContent = 'Remove for good?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Remove'; } }, 4000); return; }
-      const w = [...WAR.waiting('conquer'), ...WAR.confirmed()].find((x) => x.id === id), g = GUILD.get(id), pl = [...TEAM.waiting(), ...TEAM.list()].find((x) => x.id === id), ak = GUILD.asks().find((x) => x.id === id), who = esc(w ? w.title : pl ? pl.name : ak ? ak.name : g ? g.name : ''), to = esc(ak ? ak.G.name : '');
+      const w = [...WAR.waiting('conquer'), ...WAR.confirmed()].find((x) => x.id === id), g = GUILD.get(id), pl = [...TEAM.waiting(), ...TEAM.list()].find((x) => x.id === id), who = esc(w ? w.title : pl ? pl.name : g ? g.name : '');
       busy(b, async () => {
-        const bad = await { promote: () => TEAM.role(id, 'officer'), demote: () => TEAM.role(id, ''), accept: () => TEAM.answer(id, 'accepted'), turndown: () => TEAM.answer(id, 'declined'), approve: () => GUILD.answer(id, 'approved'), refuse: () => GUILD.answer(id, 'declined'), remove: () => GUILD.answer(id, 'removed'), unlock: () => GUILD.unlock(id, true), lock: () => GUILD.unlock(id, false), confirmed: () => WAR.answer(id, 'confirmed'), declined: () => WAR.answer(id, 'declined'), takedown: () => WAR.answer(id, 'declined'), letin: () => GUILD.check(b.dataset.g, id, true), keepout: () => GUILD.check(b.dataset.g, id, false) }[k]();
-        const good = { promote: `${who} is an officer now: shown next to the leader on the front page, and able to answer the requests on this page.`, demote: `${who} is a member again.`, accept: `Accepted. ${who} is on the members page and can add a picture now. <a class="textlink" href="members">See all members</a>`, turndown: `Declined. ${who} is not on the site.`, approve: `Approved. ${who} is on the site and can schedule guild wars. <a class="textlink" href="guilds">See all guilds</a>`, refuse: `Declined. ${who} was never shown to anyone.`, remove: `Removed. ${who} and its guild wars are off the site.`, unlock: `Unlocked. ${who} has the full page now.`, lock: `${who} has the small page.`, confirmed: `Confirmed. ${who} is on the front page. <a class="textlink" href="./">See it</a>`, declined: `Declined. ${who} was never announced.`, takedown: `Taken down. ${who} is off the front page.`, letin: `Approved. ${who}'s application went to the leader of ${to}, who answers on Discord.`, keepout: `Declined. ${who}'s application is off the site, and the leader of ${to} never sees it.` }[k];
+        const bad = await { promote: () => TEAM.role(id, 'officer'), demote: () => TEAM.role(id, ''), accept: () => TEAM.answer(id, 'accepted'), turndown: () => TEAM.answer(id, 'declined'), approve: () => GUILD.answer(id, 'approved'), refuse: () => GUILD.answer(id, 'declined'), remove: () => GUILD.answer(id, 'removed'), unlock: () => GUILD.unlock(id, true), lock: () => GUILD.unlock(id, false), confirmed: () => WAR.answer(id, 'confirmed'), declined: () => WAR.answer(id, 'declined'), takedown: () => WAR.answer(id, 'declined') }[k]();
+        const good = { promote: `${who} is an officer now: shown next to the leader on the front page, and able to answer the requests on this page.`, demote: `${who} is a member again.`, accept: `Accepted. ${who} is on the members page and can add a picture now. <a class="textlink" href="members">See all members</a>`, turndown: `Declined. ${who} is not on the site.`, approve: `Approved. ${who} is on the site and can schedule guild wars. <a class="textlink" href="guilds">See all guilds</a>`, refuse: `Declined. ${who} was never shown to anyone.`, remove: `Removed. ${who} and its guild wars are off the site.`, unlock: `Unlocked. ${who} has the full page now.`, lock: `${who} has the small page.`, confirmed: `Confirmed. ${who} is on the front page. <a class="textlink" href="./">See it</a>`, declined: `Declined. ${who} was never announced.`, takedown: `Taken down. ${who} is off the front page.` }[k];
         said.hidden = false; said.classList.toggle('bad', !!bad); said.innerHTML = bad ? esc(bad) : good;
         gsap.fromTo(said, { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: 'expo.out' }); lenis.scrollTo('.lead', { offset: -110 });
       });

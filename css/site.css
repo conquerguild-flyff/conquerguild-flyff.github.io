@@ -475,6 +475,12 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
 .jobs button img { width: 56px; height: 56px; margin: 0 auto 6px; }
 .jobs button:hover { background: #26114a; }
 .jobs button.on { background: var(--violet); color: #fff; border-color: var(--orchid); }
+.gopts { display: flex; flex-wrap: wrap; gap: 10px; }
+.gopts button { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 20px 8px 10px; background: var(--deep); font-weight: 700; font-size: 18px; border-bottom: 4px solid transparent; transition: background 0.2s, border-color 0.2s; }
+.gopts button:hover { background: #26114a; }
+.gopts button.on { background: var(--violet); color: #fff; border-color: var(--orchid); }
+.gopts .cr { --cs: 44px; }
+.gopts span { overflow-wrap: anywhere; text-align: left; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips button { padding: 10px 20px; background: var(--deep); font-weight: 600; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); transition: background 0.2s, color 0.2s; }
 .chips button:hover { background: var(--edge); }
