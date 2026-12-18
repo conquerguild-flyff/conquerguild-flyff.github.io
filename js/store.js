@@ -206,13 +206,18 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
   const past = () => (snap.past || []).map(dress).filter(Boolean).sort((x, y) => y.at - x.at); // wars of earlier days, newest first
   // the leaderboard: every guild on the site. Guilds with a result first, by wins, then fewer losses, then more draws
   const table = () => { const t = Object.fromEntries((snap.table || []).map((r) => [r.g, r])); return [HOME, ...snap.guilds.filter((g) => g.status === 'approved')].map((g) => { const r = t[g.id] || {}; return { g, w: r.w || 0, d: r.d || 0, l: r.l || 0 }; }).sort((x, y) => (y.w + y.d + y.l ? 1 : 0) - (x.w + x.d + x.l ? 1 : 0) || y.w - x.w || x.l - y.l || y.d - x.d || (y.g.home ? 1 : 0) - (x.g.home ? 1 : 0) || x.g.name.localeCompare(y.g.name)); };
-  const upNext = () => { const all = confirmed(); return all.find((w) => w.home) || all[0] || null; }; // ours first
+  // wars set by hand, against a guild that is not on this site: announced like a confirmed war until the end of their day (Philippine time), then gone by themselves
+  const HAND = [{ id: 'h-defiant', foe: 'DEFIANT', at: time('2026-12-18', 21) }];
+  const hand = () => HAND.map((h) => ({ id: h.id, a: 'conquer', b: h.id, at: h.at, status: 'confirmed', players: {}, mins: 0, regroup: 0, place: '', spawn: '', rules: [], won: {}, mvp: {}, note: '', hand: true,
+    A: HOME, B: { id: h.id, name: h.foe, status: 'approved', color: 'violet', logo: '' }, title: `${HOME.name} vs ${h.foe}`, home: true, star: null, light: null })).filter(alive);
+  const ahead = () => [...hand(), ...confirmed()].sort((x, y) => x.at - y.at); // every war still to come today or later, the hand-set ones too
+  const upNext = () => { const all = ahead(); return all.find((w) => w.home) || all[0] || null; }; // ours first
   const WAR = {
-    time, dayOf, hourText, date, clock, when, confirmed, next: upNext, has, esc,
+    time, dayOf, hourText, date, clock, when, confirmed, ahead, next: upNext, has, esc,
     get: (wid) => confirmed().find((w) => w.id === wid) || past().find((w) => w.id === wid) || null,
     RULES, SPAWN: { lodestar: 'Lodestar', lodelight: 'Lodelight' }, past, table,
     rules: (w) => RULES.filter(([k]) => (w.rules || []).includes(k)).map(([, t]) => t),
-    span: (w) => `${clock(w.at)} to ${clock(w.at + (w.mins || 60) * 60000)}`,                 // 9 PM to 10 PM
+    span: (w) => (w.hand ? clock(w.at) : `${clock(w.at)} to ${clock(w.at + (w.mins || 60) * 60000)}`), // 9 PM to 10 PM (a hand-set war only says when it starts)
     regroup: (w) => (w.regroup ? clock(w.at - w.regroup * 60000) : ''),                          // 8:30 PM
     started: (w) => w.at <= Date.now(),
     due: (gid) => [...confirmed(), ...past()].filter((w) => has(w, gid) && w.at <= Date.now() && w.at > Date.now() - 14 * 24 * H && !WAR.winner(w) && !WAR.said(w, gid)), // played, and this guild has not said who won yet

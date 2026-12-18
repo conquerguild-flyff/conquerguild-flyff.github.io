@@ -57,7 +57,7 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
 /* front page: the other guilds, and what else is coming up */
 .whos { display: block; width: max-content; max-width: 100%; margin-top: 14px; font-weight: 700; border-bottom: 2px solid #fff; }
 .count .vsl { display: block; width: max-content; max-width: 100%; }
-.count .vsl:hover { color: var(--orchid); }
+.count a.vsl:hover { color: var(--orchid); }
 .also { width: 100%; max-width: 520px; }
 .also:empty { display: none; }
 .alsot { font-size: 17px !important; margin-bottom: 6px; }
