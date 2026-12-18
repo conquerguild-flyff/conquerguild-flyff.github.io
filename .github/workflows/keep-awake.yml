@@ -1,0 +1,52 @@
+# Keeps the guild's free database awake.
+#
+# The website's data lives in a free Supabase project, and Supabase pauses a free project that
+# gets no database activity for a week. Twice a day this asks the database the same small
+# question every visitor's browser asks when a page opens. The address and the key below are
+# the public ones the website itself uses (see js/store.js). They open nothing a visitor
+# could not already see.
+name: Keep the database awake
+
+on:
+  schedule:
+    - cron: '23 1 * * *'   # 9:23 in the morning, Philippine time
+    - cron: '23 13 * * *'  # 9:23 in the evening, Philippine time
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: false
+
+jobs:
+  ask:
+    name: Ask the database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE_DB: https://opegmfknzprpukrltjjd.supabase.co
+      SITE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9wZWdtZmtuenBycHVrcmx0ampkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MjkxNzMsImV4cCI6MjExMzEwNTE3M30.ZCSOOMnM5ds9-tYiM7wC5aywWfhS6aCkLjsJcHlQnQQ
+    steps:
+      - name: Ask for the page data
+        run: |
+          touch reply.json
+          code=$(curl --silent --show-error --output reply.json --write-out '%{http_code}' \
+            --max-time 60 --retry 4 --retry-delay 30 --retry-all-errors \
+            --request POST "$SITE_DB/rest/v1/rpc/snapshot" \
+            --header "apikey: $SITE_KEY" --header "Authorization: Bearer $SITE_KEY" \
+            --header "Content-Type: application/json" --data '{}') || true
+          echo "The database answered with status $code and $(wc -c < reply.json) bytes."
+          if [ "$code" != "200" ]; then
+            echo "::error::The guild database did not answer. If it was paused, open the project in the Supabase dashboard and press Restore."
+            head -c 400 reply.json
+            exit 1
+          fi
+      - name: Keep this job switched on
+        # GitHub switches scheduled jobs off when a repository has had no changes for 60 days.
+        # Switching the job on again, even while it is on, starts that count from zero.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/keep-awake.yml/enable"
