@@ -147,7 +147,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
   };
   const ME = {
     id: () => snap.me, boss: () => snap.me === 'conquer', lead: () => !!snap.lead, guild: myGuild, // lead: our guild leader, who alone hands out the officer role
-    can: () => { const g = myGuild(); return !!g && g.status === 'approved'; }, // may ask for wars and write in the chat
+    can: () => { const g = myGuild(); return !!g && g.status === 'approved'; }, // may ask for wars
+    talks: () => !!snap.chatas || ME.can(),                                     // may write in the chat: our staff, our accepted members, leaders of approved guilds
     player: () => snap.players.find((p) => p.mine) || null,                     // their own application or member card
     user: () => snap.user,                                                      // { discord, shown, avatar } once signed in with Discord
     chatAs: () => snap.chatas || '',                                            // how their chat lines are signed, [CONQ]derf, if they may write

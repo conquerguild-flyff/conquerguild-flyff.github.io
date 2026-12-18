@@ -95,10 +95,11 @@ STORE.ready.then(function () {
   const chat = $('#chat'), cb = $('.chatb'), list = $('ol', chat), cf = $('form', chat), cm = $('#cm'), why = $('.why', chat); let last = null;
   const keep = (v) => { try { v === undefined ? (v = sessionStorage.getItem('conquer-chat')) : sessionStorage.setItem('conquer-chat', v); } catch { /* fine */ } return v === '1'; };
   const chatter = () => {
-    const all = CHAT.list(), boss = ME.boss(), me = ME.guild(), can = ME.can(), today = WAR.dayOf(Date.now());
+    const all = CHAT.list(), boss = ME.boss(), me = ME.guild(), can = ME.talks(), pl = ME.player(), today = WAR.dayOf(Date.now());
     list.innerHTML = all.length ? all.map((m) => `<li>${m.guild ? crest(m.guild) : ''}<div><p class="by">${esc(m.by)} <time>${WAR.dayOf(m.at) === today ? '' : WAR.date(m.at, { month: 'short', day: 'numeric' }) + ', '}${clock(m.at)}</time></p><p>${esc(m.text)}</p></div>${boss ? `<button type="button" data-del="${m.id}" aria-label="Delete this message">&times;</button>` : ''}</li>`).join('') : '<li class="none">No messages yet.</li>';
-    cf.hidden = !can; cm.placeholder = can ? `Write as ${ME.chatAs() || (me.home ? 'CONQUER' : me.name)}` : '';
-    why.innerHTML = can ? 'Everyone who visits the site can read this chat.' : me ? "You can write here once CONQUER's leader approves your guild." : ME.user() ? 'Everyone can read. To write, <a class="textlink" href="add-guild">add your guild</a> first.' : 'Everyone can read. Guild leaders write here: <button class="textlink" type="button" data-signin>sign in</button> or <a class="textlink" href="add-guild">add your guild</a>.';
+    cf.hidden = !can; cm.placeholder = can ? `Write as ${ME.chatAs() || (me && !me.home ? me.name : 'CONQUER')}` : '';
+    why.innerHTML = can ? 'Everyone who visits the site can read this chat.' : me ? "You can write here once CONQUER's leader approves your guild." : pl && pl.status === 'waiting' ? 'You can write here once you are accepted into CONQUER.'
+      : ME.user() ? 'Everyone can read. To write, <a class="textlink" href="apply">apply to CONQUER</a> or <a class="textlink" href="add-guild">add your guild</a>.' : 'Everyone can read. CONQUER members and guild leaders write here: <button class="textlink" type="button" data-signin>sign in</button> or <a class="textlink" href="add-guild">add your guild</a>.';
     const end = all.length ? all[all.length - 1].id : ''; if (end !== last) { last = end; list.scrollTop = list.scrollHeight; }
   };
   const toggle = (v, quiet) => { chat.hidden = !v; cb.setAttribute('aria-expanded', v); cb.classList.toggle('off', v); keep(v ? '1' : '0'); STORE.watch(v); if (!v) return quiet || cb.focus({ preventScroll: true }); list.scrollTop = list.scrollHeight; if (!quiet) { gsap.fromTo(chat, { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'expo.out', clearProps: 'transform,opacity' }); (cf.hidden ? $('.x', chat) : cm).focus({ preventScroll: true }); } };
