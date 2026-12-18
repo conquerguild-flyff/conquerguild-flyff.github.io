@@ -483,7 +483,8 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
 .card .panel { height: min(calc(690 * var(--u)), calc(100dvh - 130px)); min-height: 480px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 46px), calc(100% - 46px) 100%, 0 100%); }
 .card .panel .fig { height: calc(112% * var(--fs, 1)); top: 4%; }
 .card .plate { position: absolute; left: 0; right: 0; bottom: 0; background: var(--pale); color: var(--ink); padding: 46px 70px 24px 26px; clip-path: polygon(0 34px, 100% 0, 100% 100%, 0 100%); }
-.card .plate b { display: block; font-size: clamp(46px, calc(78 * var(--u)), 92px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 0.08em 0.06em 0; line-height: 0.86; }
+.card .plate { container-type: inline-size; }
+.card .plate b { display: block; font-size: min(clamp(46px, calc(78 * var(--u)), 92px), calc(100cqw / (var(--n, 8) * 0.5))); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 0.08em 0.06em 0; line-height: 0.86; }
 .card .plate span { color: #6a1fd0; font-weight: 600; font-size: 18px; }
 .done { background: var(--deep); border-left: 8px solid var(--silver); padding: 34px; }
 .done h2 { font-size: clamp(56px, calc(90 * var(--u)), 110px); margin-bottom: 14px; }
@@ -676,4 +677,16 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
   .card { position: relative; top: 0; }
   .card .panel { height: 104vw; min-height: 0; }
   .done { padding: 22px 18px; }
+}
+
+/* ───────── members: new players waiting (leader and officers), your own details ───────── */
+.waitnote { flex: none; }
+.mnote { margin: 0 0 24px; }
+.mtxt .mdet { margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--edge); }
+.mtxt .mdet p { color: #ddd3ee; margin-bottom: 12px; }
+.pop .acts { margin-top: auto; }
+.pop .acts .cta { margin-top: 0; }
+.chat .by { overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .waitnote { margin-top: 18px; }
 }

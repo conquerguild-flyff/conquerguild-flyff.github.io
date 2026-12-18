@@ -150,6 +150,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
     can: () => { const g = myGuild(); return !!g && g.status === 'approved'; }, // may ask for wars and write in the chat
     player: () => snap.players.find((p) => p.mine) || null,                     // their own application or member card
     user: () => snap.user,                                                      // { discord, shown, avatar } once signed in with Discord
+    chatAs: () => snap.chatas || '',                                            // how their chat lines are signed, [CONQ]derf, if they may write
     signIn, signOut,
   };
 
@@ -186,6 +187,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
     officers: () => TEAM.list().filter((m) => m.role),
     waiting: () => snap.players.filter((p) => p.status === 'waiting'),
     apply: (d) => change('team_apply', { p_item: { name: d.name, level: d.level, job: d.job, play: d.play, want: d.want, msg: d.msg } }), // the Discord name comes from the sign-in, not from the form
+    edit: (d) => change('team_edit', { p_item: { name: d.name, level: d.level, job: d.job, play: d.play, want: d.want, msg: d.msg } }), // an accepted member's own card: they stay accepted
     answer: (pid, status) => change('team_answer', { p_pid: pid, p_status: status }),
     role: (pid, role) => change('team_role', { p_pid: pid, p_role: role }), // 'officer', or '' for a plain member; the server lets only our guild leader do it
     photo: async (pid, file) => { // file: their new picture, or '' to go back to the class art
