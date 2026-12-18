@@ -201,7 +201,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
 
   /* ───────── guild wars ───────── */
   const alive = (w) => w.at > Date.now() || dayOf(w.at) === dayOf(Date.now()); // up until the end of its day
-  const dress = (w) => { const A = find(w.a), B = find(w.b); if (!A || !B || A.status !== 'approved' || B.status !== 'approved') return null; const [L, R] = B.home ? [B, A] : [A, B]; const star = w.spawn === 'lodestar' ? A : w.spawn === 'lodelight' ? B : null; return { ...w, A: L, B: R, title: `${L.name} vs ${R.name}`, home: !!(A.home || B.home), star, light: star && (star === A ? B : A) }; }; // star, light: who respawns at the Lodestar and who at the Lodelight (the asking guild chose)
+  const dress = (w) => { const A = find(w.a), B = w.foe ? { id: w.b, name: w.foe, status: 'approved', color: 'violet', logo: '', foe: true } : find(w.b); if (!A || !B || A.status !== 'approved' || B.status !== 'approved') return null; const [L, R] = B.home ? [B, A] : [A, B]; const star = w.spawn === 'lodestar' ? A : w.spawn === 'lodelight' ? B : null; return { ...w, A: L, B: R, title: `${L.name} vs ${R.name}`, home: !!(A.home || B.home), star, light: star && (star === A ? B : A) }; }; // star, light: who respawns at the Lodestar and who at the Lodelight (the asking guild chose)
   const pick = (status) => snap.wars.filter((w) => w.status === status && alive(w)).map(dress).filter(Boolean).sort((x, y) => x.at - y.at);
   const confirmed = () => pick('confirmed');
   const has = (w, gid) => w.a === gid || w.b === gid;
@@ -210,26 +210,24 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
   const past = () => (snap.past || []).map(dress).filter(Boolean).sort((x, y) => y.at - x.at); // wars of earlier days, newest first
   // the leaderboard: every guild on the site. Guilds with a result first, by wins, then fewer losses, then more draws
   const table = () => { const t = Object.fromEntries((snap.table || []).map((r) => [r.g, r])); return [HOME, ...snap.guilds.filter((g) => g.status === 'approved')].map((g) => { const r = t[g.id] || {}; return { g, w: r.w || 0, d: r.d || 0, l: r.l || 0 }; }).sort((x, y) => (y.w + y.d + y.l ? 1 : 0) - (x.w + x.d + x.l ? 1 : 0) || y.w - x.w || x.l - y.l || y.d - x.d || (y.g.home ? 1 : 0) - (x.g.home ? 1 : 0) || x.g.name.localeCompare(y.g.name)); };
-  // wars set by hand, against a guild that is not on this site: announced like a confirmed war until the end of their day (Philippine time), then gone by themselves
-  const HAND = [{ id: 'h-defiant', foe: 'DEFIANT', at: time('2026-12-18', 21) }];
-  const hand = () => HAND.map((h) => ({ id: h.id, a: 'conquer', b: h.id, at: h.at, status: 'confirmed', players: {}, mins: 0, regroup: 0, place: '', spawn: '', rules: [], won: {}, mvp: {}, note: '', hand: true,
-    A: HOME, B: { id: h.id, name: h.foe, status: 'approved', color: 'violet', logo: '' }, title: `${HOME.name} vs ${h.foe}`, home: true, star: null, light: null })).filter(alive);
-  const ahead = () => [...hand(), ...confirmed()].sort((x, y) => x.at - y.at); // every war still to come today or later, the hand-set ones too
+  // A war against a guild that is not on this site (w.foe holds its name) is in the database like any other: its B side is made here,
+  // with foe: true, and CONQUER's leader and officers report its result alone (db/schema.sql, war_result)
+  const ahead = confirmed; // every war still to come today or later
   const upNext = () => { const all = ahead(); return all.find((w) => w.home) || all[0] || null; }; // ours first
   const WAR = {
     time, dayOf, hourText, date, clock, when, confirmed, ahead, next: upNext, has, esc,
     get: (wid) => confirmed().find((w) => w.id === wid) || past().find((w) => w.id === wid) || null,
     RULES, SPAWN: { lodestar: 'Lodestar', lodelight: 'Lodelight' }, past, table,
     rules: (w) => RULES.filter(([k]) => (w.rules || []).includes(k)).map(([, t]) => t),
-    span: (w) => (w.hand ? clock(w.at) : `${clock(w.at)} to ${clock(w.at + (w.mins || 60) * 60000)}`), // 9 PM to 10 PM (a hand-set war only says when it starts)
+    span: (w) => (w.mins ? `${clock(w.at)} to ${clock(w.at + w.mins * 60000)}` : clock(w.at)), // 9 PM to 10 PM (a war put in by hand without its length only says when it starts)
     regroup: (w) => (w.regroup ? clock(w.at - w.regroup * 60000) : ''),                          // 8:30 PM
     started: (w) => w.at <= Date.now(),
     due: (gid) => [...confirmed(), ...past()].filter((w) => has(w, gid) && w.at <= Date.now() && w.at > Date.now() - 14 * 24 * H && !WAR.winner(w) && !WAR.said(w, gid)), // played, and this guild has not said who won yet
     said: (w, gid) => (w.won || {})[gid] || '',                                                   // what that guild's leader reported: a guild id, 'draw' or nothing yet
-    winner: (w) => { const x = (w.won || {})[w.a]; return x && x === (w.won || {})[w.b] ? x : ''; }, // counts once both leaders say the same
+    winner: (w) => { const x = (w.won || {})[w.a]; return x && (x === (w.won || {})[w.b] || w.foe) ? x : ''; }, // counts once both leaders say the same (against a guild not on this site, CONQUER's word counts)
     mvpOf: (w, gid) => (w.mvp || {})[gid] || '',
     result: (wid, won) => change('war_result', { p_wid: wid, p_won: won }),
-    mvp: (wid, name) => change('war_mvp', { p_wid: wid, p_name: name }),
+    mvp: (wid, name, gid) => change('war_mvp', { p_wid: wid, p_name: name, ...(gid ? { p_gid: gid } : {}) }), // gid: the other side, only against a guild that is not on this site
     others: () => { const t = upNext(); return confirmed().filter((w) => !t || w.id !== t.id); },
     waiting: (gid) => pick('waiting').filter((w) => w.b === gid), // they have to answer these
     sent: (gid) => pick('waiting').filter((w) => w.a === gid),
