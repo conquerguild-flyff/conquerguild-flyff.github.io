@@ -684,7 +684,7 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
 }
 
 /* ───────── members: new players waiting (leader and officers), your own details ───────── */
-.waitnote { flex: none; }
+.waitnote { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .mnote { margin: 0 0 24px; }
 .mtxt .mdet { margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--edge); }
 .mtxt .mdet p { color: #ddd3ee; margin-bottom: 12px; }

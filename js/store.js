@@ -81,7 +81,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
   /* ───────── the copy this visitor may see ───────── */
   const GID = /\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : null; // on a guild's page its long lists come along
   const WID = /\/match(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('w') || null : null; // on a war's page the line-ups of an older war come along
-  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [] });
+  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], asks: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [] });
   const sigOf = (s) => JSON.stringify({ ...s, now: 0 });
   let snap = blank(), fresh = false, cur = null, next = null;
   const ping = () => document.dispatchEvent(new Event('store'));
@@ -180,6 +180,9 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
     },
     drop: async (gid, kind, iid) => { const g = find(gid), old = kind === 'photos' && g ? (g.photos.find((x) => x.id === iid) || {}).src : ''; const bad = await change('guild_drop', { p_gid: gid, p_kind: kind, p_iid: iid }); if (!bad && old) unload(old); return bad; },
     apply: (gid, d) => change('guild_apply', { p_gid: gid, p_item: d }),
+    // applications to other guilds that wait for CONQUER's leader or an officer (the server sends them to our staff only)
+    asks: () => (snap.asks || []).map((a) => ({ ...a, G: find(a.g) })).filter((a) => a.G),
+    check: (gid, iid, ok) => change('guild_check', { p_gid: gid, p_iid: iid, p_ok: !!ok }),
   };
 
   /* ───────── CONQUER's own players: apply, get accepted, then put up your own picture ───────── */
@@ -188,7 +191,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
     list: () => snap.players.filter((p) => p.status === 'accepted').map((p) => ({ ...p, rank: RANK[p.role] || 'Member' })).sort((a, b) => order(a) - order(b) || b.level - a.level || a.name.localeCompare(b.name)),
     officers: () => TEAM.list().filter((m) => m.role),
     waiting: () => snap.players.filter((p) => p.status === 'waiting'),
-    apply: (d) => change('team_apply', { p_item: { name: d.name, level: d.level, job: d.job, play: d.play, want: d.want, msg: d.msg } }), // the Discord name comes from the sign-in, not from the form
+    apply: (d) => change('team_apply', { p_item: { name: d.name, level: d.level, job: d.job, play: d.play, want: d.want, msg: d.msg, guild: d.guild || '' } }), // the Discord name comes from the sign-in, not from the form
     edit: (d) => change('team_edit', { p_item: { name: d.name, level: d.level, job: d.job, play: d.play, want: d.want, msg: d.msg } }), // an accepted member's own card: they stay accepted
     answer: (pid, status) => change('team_answer', { p_pid: pid, p_status: status }),
     role: (pid, role) => change('team_role', { p_pid: pid, p_role: role }), // 'officer', or '' for a plain member; the server lets only our guild leader do it

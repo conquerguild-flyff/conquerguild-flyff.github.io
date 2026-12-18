@@ -417,6 +417,7 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
 /* the smallest phones: a guild name gets the room of its crest in the rankings, so a name like CONQUER stays whole */
 @media (max-width: 360px) {
   .lb tbody th a .cr { display: none; }
+  .lb tbody th a { min-height: 44px; } /* without its crest the guild name alone is easy to miss with a thumb */
 }
 
 /* ───────── room kept for what the server sends after the page shows, so nothing on the first screen jumps when it lands ─────────
