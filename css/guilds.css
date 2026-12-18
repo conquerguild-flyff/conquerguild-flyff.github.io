@@ -423,7 +423,7 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
    each size is the smallest the block can be once it is filled: the leaderboard with CONQUER alone, one row of guild cards,
    a countdown, five weeks of the calendar. The lines under the leaderboard come together with it. */
 .lbs { min-height: calc(315px + 248 * var(--u)); }
-.lbs:not(.on) > :not([data-table]) { display: none; }
+.lbs:not(.on) > [data-table] ~ * { display: none; }
 .glds:empty { min-height: calc(188px + 330 * var(--u)); }
 .bigcount:empty { min-height: calc(305 * var(--u)); }
 .days:empty { min-height: calc(5 * (74 * var(--u) + 12px) + 4 * 6px); }
@@ -433,4 +433,34 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
   .glds:empty { min-height: 330px; }
   .bigcount:empty { min-height: 240px; }
   .days:empty { min-height: calc(5 * 54px + 4 * 4px); }
+}
+
+/* the Guild wars page: the wars coming up, then the leaderboard */
+[data-page="rankings"] .wk { padding-top: calc(36 * var(--u)); }
+.lbs .h2 { margin-bottom: calc(16 * var(--u)); }
+.lbs .how { max-width: 720px; margin-bottom: calc(30 * var(--u)); font-size: clamp(17px, calc(19 * var(--u)), 21px); line-height: 1.45; color: #ddd3ee; }
+
+/* six links in the menu bar. From 1360 down "News and events" is shortened to "Events", from 1200 down the links sit closer,
+   and below 1000 (a tablet held upright, a narrow window) they move into the pull-down menu, as on a phone. */
+@media (max-width: 1360px) and (min-width: 768px) {
+  .nav .l .lg { display: none; }
+  .nav .l .sm { display: inline; }
+}
+@media (max-width: 1200px) and (min-width: 1081px) {
+  .nav .l { gap: 14px; font-size: 15px; }
+}
+@media (max-width: 999px) and (min-width: 768px) {
+  .nav { grid-template-columns: 1fr auto; }
+  .nav .l { display: none; }
+  .nav .mark { justify-self: start; }
+  .burger { display: grid; }
+  .sheet { position: fixed; inset: 0; z-index: 45; background: var(--violet); color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 120px var(--pad) 40px; clip-path: polygon(0 0, 100% 0, 100% 0, 0 0); visibility: hidden; transition: clip-path 0.5s var(--ease), visibility 0s 0.5s; }
+  .sheet.on { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); visibility: visible; transition: clip-path 0.5s var(--ease); }
+  .sheet > a { font-size: min(17vw, 9.2vh); line-height: 0.86; }
+  @supports (height: 1svh) { .sheet > a { font-size: min(17vw, 9.2svh); } }
+  .sheet > a:last-of-type { color: var(--ink); }
+  .sheet .acct { display: none; }   /* on a tablet the account stays in the bar */
+}
+@media (max-width: 767px) {
+  .lbs .h2 { font-size: 18.5vw; }   /* "Leaderboard" is a longer word than the other section titles */
 }

@@ -134,8 +134,8 @@ STORE.ready.then(function () {
     own(); document.addEventListener('store', own);
   }
 
-  /* ───────── news and events ───────── */
-  if (page === 'events') {
+  /* ───────── the guild wars coming up: on News and events, and at the top of the Guild wars page ───────── */
+  if (page === 'events' || page === 'rankings') {
     const D = { timeZone: 'Asia/Manila' };
     const rows = () => {
       const wars = WAR.ahead();

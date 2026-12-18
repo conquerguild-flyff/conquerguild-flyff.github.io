@@ -13,7 +13,7 @@ All times on the site are Philippine time (UTC+8). The site is fan-made and is n
 
 - [News and events](https://conquerguild-flyff.github.io/events): The next guild wars with the day, the time and who plays, plus the latest guild news.
 - [Schedule a guild war](https://conquerguild-flyff.github.io/war): A guild leader picks a day on the calendar and asks CONQUER, or any other guild on the site, for a guild war. The request names the start time, how long the war lasts, when to regroup, the location (for example Flaris, Channel 2), which guild respawns at the Lodestar and which at the Lodelight, and the rules the two leaders agreed on. Nothing is announced until the other leader confirms. A confirmed war is shown on the front page as a complete announcement.
-- [Guild war rankings](https://conquerguild-flyff.github.io/rankings): The guild war leaderboard: wars, wins, draws and losses of every guild, and the latest results. After a war each of the two guild leaders reports who won. A result counts once both report the same, and each leader names the MVP of their own side.
+- [Guild wars](https://conquerguild-flyff.github.io/rankings): The guild wars page: the guild wars coming up with their day and time, and the leaderboard with the wars, wins, draws and losses of every guild, plus the latest results. After a war each of the two guild leaders reports who won. A result counts once both report the same, and each leader names the MVP of their own side.
 
 Rules a guild can tick when it asks for a war:
 
