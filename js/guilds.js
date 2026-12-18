@@ -71,11 +71,15 @@ window.UI = (() => {
     was.forEach((x) => { const el = root.querySelector(x.key); if (!el) return; if (x.tick) el.checked = x.v; else el.value = x.v; });
   };
   const busy = async (b, fn) => { if (!b) return fn(); if (b.disabled) return undefined; b.disabled = true; b.classList.add('wait'); try { return await fn(); } finally { b.disabled = false; b.classList.remove('wait'); } };
-  return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped };
+  // what waits for CONQUER's leader and officers, part by part: [part of the leader page, how many, one, more than one]
+  const todo = () => (!ME.boss() ? [] : [['players', TEAM.waiting().length, 'new player', 'new players'], ['guilds', GUILD.waiting().length, 'new guild', 'new guilds'],
+    ['asks', GUILD.asks().length, 'player applying to another guild', 'players applying to other guilds'], ['waiting', WAR.waiting('conquer').length, 'guild war request', 'guild war requests'],
+    ['report', WAR.due('conquer').length, 'result to report', 'results to report'], ['full', GUILD.asking().length, 'guild asking for the full page', 'guilds asking for the full page']].filter((t) => t[1]));
+  return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, todo };
 })();
 
 STORE.ready.then(function () {
-  const { COLORS, SCENES, tint, crest, name, page, lock, scene, shrink, jobList, warCard, brief, esc, toast, busy, keepTyped } = UI, { jobs } = CONQUER;
+  const { COLORS, SCENES, tint, crest, name, page, lock, scene, shrink, jobList, warCard, brief, esc, toast, busy, keepTyped, todo } = UI, { jobs } = CONQUER;
   const here = document.body.dataset.page, q = new URLSearchParams(location.search);
   const on = (fn) => document.addEventListener('store', fn);
   const clock = (at) => new Date(at).toLocaleTimeString('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
@@ -87,7 +91,10 @@ STORE.ready.then(function () {
   const acct = () => {
     const u = ME.user(), g = ME.guild(), p = ME.player();
     const to = !u ? null : ME.boss() ? ['leader', 'Open the leader page'] : g ? [`guild?g=${g.id}`, 'Open my guild page'] : p ? (p.status === 'accepted' ? [`members?m=${p.id}`, 'Open my card'] : ['apply', 'See my application']) : null;
-    const html = u ? `<span class="pre">Signed in as </span>${to ? `<a class="me" href="${to[0]}" title="${to[1]}">${esc(u.discord)}</a>` : `<b class="me">${esc(u.discord)}</b>`}<button class="textlink" type="button" data-signout>Sign out</button>` : '<button class="textlink" type="button" data-signin>Sign in<span class="pre"> with Discord</span></button>';
+    const boss = !!u && ME.boss(), n = boss ? todo().reduce((s, t) => s + t[1], 0) : 0; // our leader and officers get a clear way to their page, with how many things wait there
+    const lp = boss ? `<a class="lpage" href="leader"${n ? ` aria-label="Leader page, ${n} waiting"` : ''}>Leader page${n ? `<b class="cnt" aria-hidden="true">${n}</b>` : ''}</a>` : '';
+    document.body.classList.toggle('staff', boss);
+    const html = u ? `${lp}<span class="pre">Signed in as </span>${to ? `<a class="me" href="${to[0]}" title="${to[1]}">${esc(u.discord)}</a>` : `<b class="me">${esc(u.discord)}</b>`}<button class="textlink" type="button" data-signout>Sign out</button>` : '<button class="textlink" type="button" data-signin>Sign in<span class="pre"> with Discord</span></button>';
     if (html !== shownAs) { shownAs = html; spots.forEach((el) => { el.innerHTML = html; }); document.body.classList.toggle('signed', !!u); }
   };
   acct(); on(acct);
@@ -263,7 +270,7 @@ STORE.ready.then(function () {
 
   /* ───────── one guild war: who plays ───────── */
   if (here === 'match') {
-    const wid = q.get('w') || '', box = $('.match'); let sig = '';
+    const wid = q.get('w') || '', box = $('.match'); let sig = '', toResult = location.hash === '#result'; // came from a "Who won?" or "Change the result" button
     const side = (w, g) => {
       if (g.foe) return `<p class="none">${esc(g.name)} is not on this site, so their players are not listed here.</p>`;
       const l = WAR.players(w, g.id), h = l.filter((p) => p.hugot).length, own = ME.id() === g.id;
@@ -299,6 +306,7 @@ STORE.ready.then(function () {
       }
       $$('[data-side]', box).forEach((el) => { el.innerHTML = side(w, el.dataset.side === w.A.id ? w.A : w.B); });
       const aft = $('[data-after]', box), html = after(w); if (aft && !aft.dataset.busy && aft.dataset.h !== html) { aft.dataset.h = html; keepTyped(aft, () => { aft.innerHTML = html; }); aft.hidden = !html; } // not redrawn while a leader is typing, unless something changed
+      if (toResult && aft && html) { toResult = false; setTimeout(() => lenis.scrollTo(aft, { offset: -110 }), 300); } // the result part opens only once the war is known: go there now
       ScrollTrigger.refresh();
     };
     box.addEventListener('submit', (e) => {

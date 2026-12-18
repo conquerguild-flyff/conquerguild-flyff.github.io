@@ -24,7 +24,7 @@ STORE.ready.then(function () {
   const page = document.body.dataset.page;
 
   /* ───────── guild war announcement: front page, pop-up and events page ───────── */
-  const { name, warCard, crest } = UI;
+  const { name, warCard, crest, todo } = UI;
   const link = (w) => `match?w=${w.id}`, n = (w, g) => WAR.players(w, g.id).length;
   // a war's result for the news: who won, and the MVP each side named (MVP: Midknightsnack for CONQUER, Esil for DEFIANT)
   const mvp = (w) => { const l = [w.A, w.B].filter((g) => WAR.mvpOf(w, g.id)).map((g) => `${esc(WAR.mvpOf(w, g.id))} for ${esc(g.name)}`); return l.length ? `MVP: ${l.join(', ')}` : ''; };
@@ -381,6 +381,8 @@ STORE.ready.then(function () {
       confirmed: () => WAR.confirmed().map((w) => warCard(w, `<a class="cta quiet" href="${link(w)}">Player lists</a>${btn('takedown', w.id, 'Take it down', 1)}`)),
       all: () => GUILD.list().map((g) => gcard(g, (g.full === 'yes' ? btn('lock', g.id, 'Lock full page', 1) : btn('unlock', g.id, 'Unlock full page', 1)) + btn('remove', g.id, 'Remove', 1))),
     };
+    const tlist = $('[data-todo]'); let jumped = false;
+    const jump = (el, quick) => lenis.scrollTo(el, { offset: -110, immediate: !!quick });
     const draw = () => {
       const ok = ME.boss(), u = ME.user(); desk.hidden = !ok; door.hidden = ok;
       if (!ok) {
@@ -389,9 +391,16 @@ STORE.ready.then(function () {
         if (html !== doors) { doors = html; door.innerHTML = html; }
       }
       $$('[data-list]').forEach((el) => { const html = (ok ? LIST[el.dataset.list]() : []).join('') || `<p class="none">${NONE[el.dataset.list]}</p>`; if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } });
+      // at the top: what waits, each a button to its part of the page
+      const t = ok ? todo() : [], th = t.length ? t.map(([k, n, one, many]) => `<a class="cta small" href="#d-${k}">${n} ${n === 1 ? one : many}</a>`).join('') : '<p class="none">Nothing is waiting for you right now.</p>';
+      if (tlist.dataset.h !== th) { tlist.dataset.h = th; tlist.innerHTML = th; }
       ScrollTrigger.refresh();
+      // came from a button elsewhere (leader#d-players): the parts open only once we know who is looking, so go there now
+      if (ok && !jumped) { jumped = true; const to = location.hash.startsWith('#d-') && document.getElementById(location.hash.slice(1)); if (to) setTimeout(() => jump(to), 250); }
     };
     $('.lead').addEventListener('click', (e) => {
+      const a = e.target.closest('a[href^="#d-"]'), aim = a && document.getElementById(a.getAttribute('href').slice(1));
+      if (aim) { e.preventDefault(); history.replaceState(null, '', a.getAttribute('href')); jump(aim); return; }
       const b = e.target.closest('[data-do]'); if (!b) return; const k = b.dataset.do, id = b.dataset.id;
       if (k === 'remove' && b.dataset.sure && Date.now() - b.dataset.sure < 800) return;
       if (k === 'remove' && !b.dataset.sure) { b.dataset.sure = Date.now(); b.textContent = 'Remove for good?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Remove'; } }, 4000); return; }
@@ -409,9 +418,12 @@ STORE.ready.then(function () {
   /* ───────── guild war rankings: the leaderboard and the latest results ───────── */
   if (page === 'rankings') {
     const tb = $('[data-table]'), rs = $('[data-results]');
+    // who may still report or change a result (the server checks the same): against a guild that is not on this site, CONQUER's leader and
+    // officers, at any time; between two guilds on the site, each of the two leaders, until both said the same
+    const fix = (w) => { const me = ME.id(); if (!ME.can() || !WAR.has(w, me) || (w.B.foe ? me !== w.A.id : !!WAR.winner(w))) return ''; return `<a class="cta" href="${link(w)}#result">${WAR.said(w, me) ? 'Change the result' : 'Report the result'}</a>`; };
     const res = (w) => {
       const win = WAR.winner(w), m = [w.A, w.B].filter((g) => WAR.mvpOf(w, g.id)).map((g) => `${esc(WAR.mvpOf(w, g.id))} (${esc(g.name)})`).join(', ');
-      return `<article class="req"><div class="d"><b class="tall">${WAR.date(w.at, { month: 'short', day: 'numeric' })}</b><span>${WAR.date(w.at, { weekday: 'long' })}</span></div><div class="g">${name(w.title)}<p class="nt">${win ? (win === 'draw' ? 'Draw' : `${esc((w.A.id === win ? w.A : w.B).name)} won`) : w.B.foe ? `Waiting for ${esc(w.A.name)} to report the result` : 'Waiting for both leaders to report the result'}</p>${m ? `<p>MVP: ${m}</p>` : ''}</div><div class="b"><a class="cta quiet" href="${link(w)}">See the war</a></div></article>`;
+      return `<article class="req"><div class="d"><b class="tall">${WAR.date(w.at, { month: 'short', day: 'numeric' })}</b><span>${WAR.date(w.at, { weekday: 'long' })}</span></div><div class="g">${name(w.title)}<p class="nt">${win ? (win === 'draw' ? 'Draw' : `${esc((w.A.id === win ? w.A : w.B).name)} won`) : w.B.foe ? `Waiting for ${esc(w.A.name)} to report the result` : 'Waiting for both leaders to report the result'}</p>${m ? `<p>MVP: ${m}</p>` : ''}</div><div class="b">${fix(w)}<a class="cta quiet" href="${link(w)}">See the war</a></div></article>`;
     };
     const draw = () => {
       let n = 0; const rows = WAR.table().map((r) => { const played = r.w + r.d + r.l; return `<tr${played && !n ? ' class="ace"' : ''}><td class="tall">${played ? ++n : '-'}</td><th scope="row"><a href="${UI.page(r.g)}">${crest(r.g)}<span>${esc(r.g.name)}</span></a></th><td>${played}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td></tr>`; }).join('');
