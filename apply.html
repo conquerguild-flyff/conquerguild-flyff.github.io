@@ -7,8 +7,9 @@
 <meta name="description" content="Apply to CONQUER, a Flyff Universe guild. Tell us your character, level and class, and an officer will message you on Discord.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="img/icon.png">
-<link rel="stylesheet" href="css/site.css">
-<link rel="stylesheet" href="css/guilds.css">
+<link rel="preconnect" href="https://opegmfknzprpukrltjjd.supabase.co" crossorigin>
+<link rel="stylesheet" href="css/site.css?v=f8acb673">
+<link rel="stylesheet" href="css/guilds.css?v=5ea56755">
 <noscript><style>.gate{display:none}</style></noscript>
 </head>
 <body data-page="apply">
@@ -17,9 +18,9 @@
 <header class="nav">
   <nav class="l" aria-label="Main"><a href="members.html">Members</a><a href="guilds.html">Guilds</a><a href="events.html"><span class="lg">News and events</span><span class="sm">Events</span></a><a href="gallery.html">Gallery</a><a href="guides.html">Guides</a></nav>
   <a class="mark" href="index.html" aria-label="CONQUER, home"><img src="img/logo.webp" alt="CONQUER guild logo" width="274" height="280"></a>
-  <div class="r"><a class="cta small" href="war.html">Schedule a guild war<span class="lg"> with CONQUER</span></a><button class="burger" type="button" aria-label="Menu" aria-expanded="false"><span></span></button></div>
+  <div class="r"><span class="acct" data-acct></span><a class="cta small" href="war.html">Schedule a guild war<span class="lg"> with CONQUER</span></a><button class="burger" type="button" aria-label="Menu" aria-expanded="false"><span></span></button></div>
 </header>
-<nav class="sheet" aria-label="Phone menu"><a class="tall" href="index.html">Home</a><a class="tall" href="members.html">Members</a><a class="tall" href="guilds.html">Guilds</a><a class="tall" href="events.html">Events</a><a class="tall" href="gallery.html">Gallery</a><a class="tall" href="guides.html">Guides</a><a class="tall" href="apply.html">Apply</a><a class="tall" href="war.html">Guild war</a></nav>
+<nav class="sheet" aria-label="Phone menu"><a class="tall" href="index.html">Home</a><a class="tall" href="members.html">Members</a><a class="tall" href="guilds.html">Guilds</a><a class="tall" href="events.html">Events</a><a class="tall" href="gallery.html">Gallery</a><a class="tall" href="guides.html">Guides</a><a class="tall" href="apply.html">Apply</a><a class="tall" href="war.html">Guild war</a><div class="acct" data-acct></div></nav>
 <main>
 
 <section class="head" data-slash style="--op:50% 30%;--mh:44vw"><img class="bg" sizes="100vw" src="img/ankou-1400.webp" srcset="img/ankou-600.webp 600w, img/ankou-1400.webp 1400w" alt="Ankou roaring over a field of fire"><div class="shade"></div><h1 class="tall slice " aria-label="Apply"><span class="up" aria-hidden="true">Apply</span><span class="lo" aria-hidden="true">Apply</span><i class="edge" aria-hidden="true"></i></h1></section>
@@ -29,7 +30,7 @@
     <p>To apply to CONQUER you sign in with your Discord account. It is one click, and there is no new password to make.</p>
     <ul>
       <li><b>Your application is really yours</b>Nobody else can apply under your name.</li>
-      <li><b>You can come back for our answer</b>Sign in again on any device and the Members page shows where your application stands.</li>
+      <li><b>You can come back for our answer</b>Sign in again on any device and this page shows where your application stands.</li>
       <li><b>Your card stays yours</b>Once you are accepted, only you can put your character picture on it.</li>
     </ul>
     <p>Discord shows you what it shares with us before you agree: your username, your profile picture and your email address. We never see your password or your messages, and your email is never shown on this site.</p>
@@ -37,10 +38,9 @@
     <p class="hint">No Discord account yet? <a class="textlink" href="https://discord.com/register" target="_blank" rel="noopener">Make one for free</a>, then come back here.</p>
   </div>
   <form novalidate hidden>
-    <p class="pvnote">Preview: the real site opens Discord at this step and fills in your Discord name for you. For now, type it below.</p>
     <div class="two">
       <div><label class="q" for="ign">Your in-game name</label><input id="ign" name="ign" type="text" maxlength="16" autocomplete="off" aria-describedby="e-ign"><span class="err" id="e-ign" role="alert"></span></div>
-      <div><label class="q" for="dc">Your Discord name</label><input id="dc" name="dc" type="text" maxlength="40" autocomplete="off" aria-describedby="e-dc"><span class="err" id="e-dc" role="alert"></span></div>
+      <div><label class="q" for="dc">Your Discord name</label><input id="dc" name="dc" type="text" readonly aria-describedby="h-dc"><p class="hint" id="h-dc">From your Discord sign-in.</p></div>
     </div>
     <fieldset><legend>Your level</legend><p class="hint">The classes below change with it.</p>
       <div class="lvlbox"><input id="lv" type="range" min="1" max="190" value="60" aria-label="Level"><input id="lvn" type="number" min="1" max="190" value="60" inputmode="numeric" aria-label="Level, typed"></div>
@@ -51,7 +51,7 @@
     <fieldset><label class="q" for="msg">Anything else?</label><p class="hint">Past guilds, friends already in CONQUER, or why you picked us.</p><textarea id="msg" name="msg" rows="4" maxlength="600"></textarea></fieldset>
     <button class="cta" type="submit">Send my application</button>
   </form>
-  <div class="done" hidden aria-live="polite"><h2 class="tall">Not sent yet</h2><p>This is the preview site, so it was saved on this device only. Once the real site is online, officers will receive this:</p><pre></pre><div class="acts"><button class="cta" type="button" data-copy>Copy my application</button><button class="cta bone" type="button" data-edit>Change my answers</button></div><p class="hint">Once you are accepted, you can put your own character picture on the Members page. To try it now, accept yourself on <a class="textlink" href="leader.html">our leader's page</a>.</p></div>
+  <div class="done" hidden aria-live="polite"></div>
   <aside class="card" aria-label="Your card"><div class="panel"><div class="plate"><b class="tall">Your name</b><span></span></div></div></aside>
 </section>
 </main>
@@ -64,16 +64,16 @@
     <div><h2>New to the game?</h2><a href="https://universe.flyff.com/" target="_blank" rel="noopener">Play Flyff Universe</a><a href="guide-classes.html">Which class to pick</a></div>
   </div>
   <p class="tz">All times on this site are Philippine time.</p>
-  <p class="legal">Sample website. Member names, the schedule and the news are placeholders. CONQUER is a fan-made guild site and is not run by Gala Lab. Flyff Universe characters, artwork and icons: Copyright &copy; Gala Lab Corp. All rights reserved.</p>
+  <p class="legal">CONQUER is a fan-made guild site and is not run by Gala Lab. Flyff Universe characters, artwork and icons: Copyright &copy; Gala Lab Corp. All rights reserved.</p>
   <div class="giant tall" aria-hidden="true"><span>C</span><span>O</span><span>N</span><span>Q</span><span>U</span><span>E</span><span>R</span></div>
 </footer>
-<script src="js/gsap.min.js"></script>
-<script src="js/ScrollTrigger.min.js"></script>
-<script src="js/lenis.min.js"></script>
-<script src="js/data.js"></script>
-<script src="js/store.js"></script>
-<script src="js/site.js"></script>
-<script src="js/guilds.js"></script>
-<script src="js/pages.js"></script>
+<script src="js/store.js?v=2acb0188"></script>
+<script src="js/gsap.min.js?v=b2cff385"></script>
+<script src="js/ScrollTrigger.min.js?v=c07f2876"></script>
+<script src="js/lenis.min.js?v=b06bd3e8"></script>
+<script src="js/data.js?v=7a36b53b"></script>
+<script src="js/site.js?v=c401b338"></script>
+<script src="js/guilds.js?v=07a5d45b"></script>
+<script src="js/pages.js?v=05822b60"></script>
 </body>
 </html>

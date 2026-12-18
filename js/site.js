@@ -1,5 +1,6 @@
 // Shared by every page: menu, page-change cut, smooth scroll, entrances, the sword trail and the sliced titles.
-(function () {
+// Starts once store.js has something to show (the saved copy, or the server's first answer).
+STORE.ready.then(function () {
   const root = document.documentElement;
   const $ = (q, el = document) => el.querySelector(q);
   const $$ = (q, el = document) => [...el.querySelectorAll(q)];
@@ -11,7 +12,7 @@
   lenis.on('scroll', (e) => { ScrollTrigger.update(); nav.classList.toggle('solid', e.scroll > 50); });
   gsap.ticker.add((t) => lenis.raf(t * 1000));
   gsap.ticker.lagSmoothing(0);
-  window.addEventListener('load', () => ScrollTrigger.refresh());
+  if (document.readyState === 'complete') ScrollTrigger.refresh(); else window.addEventListener('load', () => ScrollTrigger.refresh());
   if (window.scrollY > 50) nav.classList.add('solid');
 
   /* phone menu */
@@ -98,7 +99,7 @@
       requestAnimationFrame(paint);
     };
     window.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse' || !e.target.closest || !e.target.closest('[data-slash]') || e.target.closest('.spot')) return;
+      if (e.pointerType !== 'mouse' || !e.target.closest || !e.target.closest('[data-slash]')) return;
       const speed = Math.hypot(e.movementX, e.movementY); if (speed < 9 && !live) return;
       pts.push({ x: e.clientX, y: e.clientY, t: performance.now(), v: Math.min(1.5, 0.25 + speed / 55) });
       if (!live) { live = true; requestAnimationFrame(paint); }
@@ -146,4 +147,4 @@
   setInterval(window.tick, 1000);
 
   window.$ = $; window.$$ = $$; window.lenis = lenis;
-})();
+});

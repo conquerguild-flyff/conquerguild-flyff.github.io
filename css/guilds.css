@@ -1,4 +1,4 @@
-/* The community part: guild pages, player lists, chat, and the preview box. Loaded after site.css. */
+/* The community part: who is signed in, guild pages, player lists and the chat. Loaded after site.css. */
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .nav .sm { display: none; }
 .lead2 { font-size: clamp(18px, calc(22 * var(--u)), 25px); line-height: 1.42; color: #ddd3ee; max-width: 62ch; overflow-wrap: anywhere; }
@@ -16,9 +16,23 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
 .cr.sh::before { content: ""; position: absolute; inset: 0; background: rgba(10, 4, 20, 0.22); clip-path: polygon(0 74%, 100% 30%, 100% 100%, 0 100%); }
 .cr.sh b { position: relative; font-size: calc(var(--cs, 64px) * 0.46); margin-top: calc(var(--cs, 64px) * -0.09); }
 
-/* preview box and chat button */
-.as { position: fixed; left: 12px; bottom: 12px; z-index: 44; display: none; align-items: center; gap: 8px; background: var(--ink); border: 1px solid #58337f; padding: 0 0 0 12px; font-size: 14px; font-weight: 600; color: var(--haze); }
-.as select { width: auto; max-width: 210px; background-color: var(--deep); border: 0; padding: 8px 34px 8px 10px; color: var(--pale); font-weight: 700; background-position: calc(100% - 18px) 55%, calc(100% - 10px) 55%; text-overflow: ellipsis; }
+/* who is signed in: in the menu bar on a computer, in the menu on a phone */
+.acct { display: flex; align-items: center; gap: 14px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.acct:empty { display: none; }
+.acct .me { max-width: 150px; overflow: hidden; text-overflow: ellipsis; color: var(--orchid); }
+.acct a.me:hover { color: var(--pale); }
+.acct .textlink { padding: 4px 0; }
+.nav .acct { margin-right: 10px; }
+.nav .acct .pre { display: none; }
+@media (max-width: 1400px) { .signed .nav .r .lg { display: none; } .nav .acct .me { max-width: 110px; } }
+
+/* a short message over the page, and a button that is waiting for the server */
+.toast { position: fixed; left: 50%; top: 92px; z-index: 95; width: max-content; max-width: min(600px, calc(100vw - 28px)); background: var(--pale); color: var(--ink); font-weight: 600; padding: 13px 24px 13px 18px; border-left: 8px solid var(--violet); box-shadow: 0 18px 50px rgba(4, 2, 8, 0.65); opacity: 0; visibility: hidden; transform: translate(-50%, -14px); transition: opacity 0.3s, transform 0.3s var(--ease), visibility 0s 0.3s; pointer-events: none; }
+.toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity 0.3s, transform 0.3s var(--ease); }
+.toast.bad { background: #ff9be0; border-left-color: var(--ink); }
+.wait { opacity: 0.55; cursor: progress; }
+
+/* chat button */
 .chatb { position: fixed; right: 14px; bottom: 12px; z-index: 44; background: var(--pale); color: var(--ink); font-weight: 700; padding: 11px 30px; clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%); transition: background 0.2s; }
 .chatb:hover, .chatb:focus-visible { background: var(--orchid); }
 .chatb.off { visibility: hidden; }
@@ -56,6 +70,9 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
 .roll a { display: flex; align-items: center; gap: 18px; background: var(--deep); padding: 14px 20px; --cs: 72px; transition: background 0.25s; color: var(--haze); }
 .roll a:hover { background: #2c0f5e; }
 .roll b { display: block; color: var(--pale); font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+.roll .slot { background: none; box-shadow: inset 0 0 0 2px var(--edge); }
+.roll .slot .sh { --gc: var(--edge); --gi: var(--orchid); }
+.roll .slot .sh b { color: var(--orchid); }
 
 /* all guilds */
 .glds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(20 * var(--u) + 4px); padding: 0 var(--pad) calc(120 * var(--u)); }
@@ -68,7 +85,6 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
 .gld .gbot { padding: 20px 20px 24px; container-type: inline-size; }
 .gld h2 { white-space: nowrap; font-size: min(56px, calc(100cqw / (var(--n) * 0.47))); margin-bottom: 12px; line-height: 0.9; }
 .gld .gbot span { display: block; color: var(--haze); font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
-.gld .sampletag { position: absolute; left: 0; top: 12px; }
 .gld.add { background: none; box-shadow: inset 0 0 0 2px var(--edge); }
 .gld.add .gtop { background: none; }
 .gld.add .gtop::before { opacity: 0.16; }
@@ -91,7 +107,6 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
 .ghead .shade::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(7, 4, 12, 0.72), rgba(7, 4, 12, 0.35) 60%, rgba(7, 4, 12, 0.1)); }
 .ghead .id { position: absolute; left: var(--pad); right: var(--pad); bottom: calc(26 * var(--u)); display: flex; align-items: flex-end; gap: calc(30 * var(--u)); z-index: 2; }
 .ghead .id h1 { position: relative; left: auto; bottom: auto; font-size: min(calc(200 * var(--u)), calc((100vw - 2 * var(--pad) - 240 * var(--u)) / (var(--n) * 0.48))); line-height: 0.78; }
-.ghead .sampletag { position: absolute; right: var(--pad); bottom: calc(40 * var(--u)); z-index: 3; }
 .gtabs { position: relative; display: flex; gap: 6px; padding: calc(26 * var(--u)) var(--pad) 0; overflow-x: auto; scrollbar-width: none; }
 .gtabs a { flex: none; display: flex; align-items: center; gap: 8px; padding: 11px 28px; font-weight: 700; background: var(--deep); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); transition: background 0.2s; }
 .gtabs a:hover { background: var(--edge); }
@@ -165,7 +180,7 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
 /* not signed in, or nothing to do here yet */
 .need { background: var(--deep); border-left: 8px solid var(--orchid); padding: 30px; }
 .need p { color: #ddd3ee; margin: 14px 0 22px; max-width: 56ch; }
-.war .done .hint { margin: 0 0 20px; }
+.need .hint { color: var(--haze); margin: 20px 0 0; }
 .desk .req { --cs: 96px; }
 .req .d .cr.sh { display: grid; color: var(--gi); margin: 0; }
 .req .d .cr.sh b { font-size: calc(var(--cs) * 0.46); }
@@ -186,12 +201,11 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
 .vsx { position: relative; z-index: 2; font-size: calc(150 * var(--u)); color: var(--pale); -webkit-text-stroke: calc(10 * var(--u)) var(--ink); paint-order: stroke fill; }
 .wh { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: calc(30 * var(--u)) var(--pad); border-bottom: 1px solid var(--edge); }
 .wh .lead2 { color: var(--pale); font-weight: 600; }
-.wh .sampletag { display: inline-block; margin-top: 10px; }
 .wh .cd b { font-size: clamp(50px, calc(92 * var(--u)), 110px); color: var(--orchid); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sides { display: grid; grid-template-columns: 1fr 1fr; padding: 0 var(--pad); }
-.side { min-width: 0; padding: calc(44 * var(--u)) calc(44 * var(--u)) calc(50 * var(--u)) 0; }
-.side + .side { padding: calc(44 * var(--u)) 0 calc(50 * var(--u)) calc(44 * var(--u)); border-left: 1px solid var(--edge); }
-.side > h2 { font-size: clamp(38px, calc(52 * var(--u)), 64px); overflow-wrap: anywhere; line-height: 0.9; }
+.sides > .side { min-width: 0; padding: calc(44 * var(--u)) calc(44 * var(--u)) calc(50 * var(--u)) 0; }
+.sides > .side + .side { padding: calc(44 * var(--u)) 0 calc(50 * var(--u)) calc(44 * var(--u)); border-left: 1px solid var(--edge); }
+.sides > .side > h2 { font-size: clamp(38px, calc(52 * var(--u)), 64px); overflow-wrap: anywhere; line-height: 0.9; }
 .cnt { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; margin: 16px 0 18px; font-weight: 600; }
 .cnt p:first-child b { font-size: clamp(64px, calc(92 * var(--u)), 110px); color: var(--orchid); margin-right: 12px; }
 .hg { display: flex; align-items: center; gap: 12px; }
@@ -202,8 +216,8 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
 .pl li { display: flex; align-items: center; gap: 10px; min-height: 50px; background: var(--deep); padding: 6px 8px 6px 16px; font-weight: 600; font-size: 18px; overflow-wrap: anywhere; }
 .pl em { font-style: normal; font-size: 14px; background: var(--orchid); color: var(--ink); padding: 2px 12px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 .pl button { margin-left: auto; }
-.side .none { padding: 14px 0; font-size: 18px; }
-.side .f { margin-top: 28px; padding: 22px; background: #100720; box-shadow: inset 0 0 0 1px var(--edge); gap: 16px; }
+.sides .side .none { padding: 14px 0; font-size: 18px; }
+.sides .side .f { margin-top: 28px; padding: 22px; background: #100720; box-shadow: inset 0 0 0 1px var(--edge); gap: 16px; }
 .tick { display: flex; align-items: center; gap: 12px; cursor: pointer; font-weight: 600; }
 .tick input { position: absolute; opacity: 0; }
 .tick i { width: 28px; height: 26px; flex: none; transform: skewX(-14deg); box-shadow: inset 0 0 0 2px var(--orchid); }
@@ -215,6 +229,8 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
 
 @media (max-width: 1080px) and (min-width: 768px) {
   .nav .l { gap: 12px; }
+  .nav .acct .me { display: none; }
+  .nav .acct { margin-right: 4px; }
   .nav .sm { display: inline; }
   .glds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mem { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -223,11 +239,15 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
 }
 
 @media (max-width: 767px) {
-  .as { left: 8px; bottom: 8px; padding-left: 10px; font-size: 13px; gap: 6px; }
-  .as select { max-width: 124px; font-size: 13px; padding: 8px 28px 8px 8px; }
+  .nav .acct { display: none; }
+  .sheet .acct { flex-wrap: wrap; gap: 6px 16px; margin-top: 20px; font-size: 17px; white-space: normal; }
+  .sheet .acct .me { color: var(--ink); max-width: 100%; }
+  .sheet .acct .textlink { color: #fff; border-color: var(--ink); font-weight: 700; }
+  .toast { top: 74px; }
   .chatb { right: 8px; bottom: 8px; padding: 8px 20px; font-size: 15px; }
   .chat { left: 0; right: 0; bottom: 0; width: auto; height: min(560px, 82dvh); border-width: 1px 0 0; }
-  .sheet a { font-size: 17vw; }
+  .sheet > a { font-size: 17vw; }
+  @supports (height: 1svh) { .sheet > a { font-size: min(17vw, 9.2svh); } }
 
   .allies { grid-template-columns: minmax(0, 1fr); gap: 30px; padding: 70px var(--pad) 0; }
   .allies p { margin: 18px 0 22px; }
@@ -237,7 +257,6 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
   .gld .gbot { padding: 14px 12px 16px; }
   .gld .gbot span { font-size: 14.5px; }
   .gld h2 { font-size: min(40px, calc(100cqw / (var(--n) * 0.47))); margin-bottom: 8px; }
-  .gld .sampletag { margin: 0; top: 8px; font-size: 13px; padding: 4px 12px; }
   .gld.add .gtop i { font-size: 30vw; }
   .intro .cta { margin-top: 20px; }
   .addg { grid-template-columns: minmax(0, 1fr); padding: 20px var(--pad) 80px; gap: 34px; }
@@ -247,7 +266,6 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
   .head.ghead { height: 78vw; }
   .ghead .id { flex-direction: column; align-items: flex-start; gap: 14px; bottom: 18px; }
   .head.ghead h1 { font-size: min(24vw, calc((100vw - 2 * var(--pad)) / (var(--n) * 0.48))); }
-  .ghead .sampletag { bottom: auto; top: 104px; margin: 0; }
   .gtabs { padding-top: 18px; }
   .gtabs a { padding: 10px 20px; font-size: 15.5px; gap: 6px; }
   .gbody { padding: 28px var(--pad) 90px; }
@@ -284,8 +302,8 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
   .wh .cd { margin-top: 14px; }
   .wh .cd b { font-size: 17vw; }
   .sides { grid-template-columns: minmax(0, 1fr); }
-  .side { padding: 34px 0; }
-  .side + .side { padding: 34px 0; border-left: 0; border-top: 1px solid var(--edge); }
+  .sides > .side { padding: 34px 0; }
+  .sides > .side + .side { padding: 34px 0; border-left: 0; border-top: 1px solid var(--edge); }
   .pl { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .mfoot { display: block; padding-bottom: 80px; }
   .mfoot .cta { margin-top: 18px; }

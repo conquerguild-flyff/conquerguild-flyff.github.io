@@ -1,16 +1,23 @@
 // What each page does. Runs after data.js, store.js, site.js and guilds.js; every block only acts on its own page.
-(function () {
-  const { classes, jobs, dungeons, week } = CONQUER;
+STORE.ready.then(function () {
+  const { classes, jobs, dungeons } = CONQUER;
   const byId = Object.fromEntries(classes.map((c) => [c.id, c]));
-  const esc = WAR.esc;
+  const esc = WAR.esc, { busy } = UI;
   const an = (w) => (/^[AEIOU]/.test(w) ? 'an ' : 'a ') + w;
   const params = new URLSearchParams(location.search);
 
   // how each character sits on its panel: size, then nudges so the face lands in the middle
   const FIG = { knight: [1.02, -8, 4], blade: [1.02, -7, 0], ranger: [0.98, 2, -6], jester: [1, -2, 0], elementor: [1, 3, 0], psykeeper: [1, 0, 0], billposter: [1, -7, 0], ringmaster: [1, -3, 0], templar: [1, 0, 0], slayer: [1, 2, 0], crackshooter: [1, 0, 0], harlequin: [1, 2, 0], arcanist: [1, -9, 0], mentalist: [1, 0, 0], forcemaster: [1, 0, 0], seraph: [1, 5, 0], mercenary: [1, 0, 0], acrobat: [1, -5, 0], assist: [0.665, -12, 0], magician: [1, 9, 0], vagrant: [1, 6, 0] };
-  const fig = (id, lazy = true) => { const [s, x, y] = FIG[id]; return `<img class="fig" src="img/c/${id}.webp" alt="" draggable="false"${lazy ? ' loading="lazy"' : ''} style="--fs:${s};--fx:${x}%;--fy:${y}%">`; };
-  const face = (m, lazy = true) => (m.photo ? `<img class="own" src="${esc(m.photo)}" alt="">` : fig(m.job, lazy)); // their own picture, or the class art
+  const fig = (id, lazy = true) => { const [s, x, y] = FIG[id] || FIG.vagrant; return `<img class="fig" src="img/c/${FIG[id] ? id : 'vagrant'}.webp" alt="" draggable="false"${lazy ? ' loading="lazy"' : ''} style="--fs:${s};--fx:${x}%;--fy:${y}%">`; };
+  const fitN = (m) => m.name.length + String(m.level).length + 1; // letters a card heading has to fit on one line: the styles make a long one smaller
+  const fitNames = () => $$('.mate > .tall').forEach((h) => { // and the exact fit, for names made of the widest letters or of another alphabet
+    h.style.fontSize = ''; const room = h.clientWidth, need = h.scrollWidth, gap = parseFloat(getComputedStyle(h).columnGap) || 0;
+    if (room && need > room) h.style.fontSize = Math.floor(parseFloat(getComputedStyle(h).fontSize) * (room - gap) / (need - gap) * 9.9) / 10 + 'px';
+  });
+  { let t = 0; window.addEventListener('resize', () => { cancelAnimationFrame(t); t = requestAnimationFrame(fitNames); }); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNames); }
+  const face = (m, lazy = true) => (m.photo ? `<img class="own" src="${esc(m.photo)}" alt=""${lazy ? ' loading="lazy"' : ''}>` : fig(m.job, lazy)); // their own picture, or the class art
   const icon = (id) => `<img src="img/i/${id}.png" width="64" height="64" alt="">`;
+  const jobName = (m) => (jobs[m.job] || jobs.vagrant).name;
   const swap = (panel, id) => { // the new character cuts in over the old one
     const old = $('.fig', panel); if (old && old.dataset.id === id) return;
     $$('.fig', panel).slice(0, -1).forEach((n) => n.remove());
@@ -25,34 +32,35 @@
 
   /* ───────── guild war announcement: front page, pop-up and events page ───────── */
   const { name, warCard, crest } = UI;
-  const tag = (w) => (w.example ? '<span class="sampletag">Example, until the first guild joins</span>' : '');
   const link = (w) => `match.html?w=${w.id}`, n = (w, g) => WAR.players(w, g.id).length;
   const VIEW = {
-    hero: (w, on) => (w ? `<span>${on ? 'Guild war today' : 'Next guild war in'}</span>${on ? '<b>It has started</b>' : '<b role="timer" data-count="all">00:00:00:00</b>'}<a class="vsl" href="${link(w)}">${esc(w.title)}${w.example ? ' (example)' : ''}</a><span>${WAR.when(w.at)}</span>` : '<span>Guild war</span><b>No date yet</b><span>Is your guild up for it?</span>'),
-    front: (w) => (w ? `<div class="vs">${name(w.A.name)}<i class="tall">vs</i>${name(w.B.name)}</div><p class="on">${WAR.date(w.at)}<br>${WAR.clock(w.at)} Philippine time</p>${tag(w)}<a class="whos" href="${link(w)}">${n(w, w.A)} against ${n(w, w.B)} so far. See who plays</a>` : '<p class="on">No guild war on the calendar right now.</p>'),
+    hero: (w, on) => (w ? `<span>${on ? 'Guild war today' : 'Next guild war in'}</span>${on ? '<b>It has started</b>' : '<b role="timer" data-count="all">00:00:00:00</b>'}<a class="vsl" href="${link(w)}">${esc(w.title)}</a><span>${WAR.when(w.at)}</span>` : '<span>Guild war</span><b>No date yet</b><span>Is your guild up for it?</span>'),
+    front: (w) => (w ? `<div class="vs">${name(w.A.name)}<i class="tall">vs</i>${name(w.B.name)}</div><p class="on">${WAR.date(w.at)}<br>${WAR.clock(w.at)} Philippine time</p><a class="whos" href="${link(w)}">${n(w, w.A)} against ${n(w, w.B)} so far. See who plays</a>` : '<p class="on">No guild war on the calendar right now.</p>'),
     also: () => { const l = WAR.others().slice(0, 3); return l.length ? `<p class="alsot">Also coming up</p><ul>${l.map((w) => `<li><a href="${link(w)}"><b>${esc(w.title)}</b>${WAR.date(w.at, { weekday: 'short', month: 'short', day: 'numeric' })}, ${WAR.clock(w.at)}</a></li>`).join('')}</ul>` : ''; },
-    pop: (w, on) => (w ? `<img src="img/logo-l.webp" alt="CONQUER" width="625" height="640"><p class="up">${on ? 'Guild war today' : 'Upcoming guild war'}</p>${w.home ? '<i class="tall">vs</i>' : ''}<div class="foe">${name(w.home ? w.B.name : w.title)}</div><p class="on">${WAR.when(w.at)}</p>${tag(w)}` : '<img src="img/logo-l.webp" alt="CONQUER" width="625" height="640"><p class="up">No guild war yet</p><i class="tall">vs</i><div class="foe"><b class="tall" style="--n:10">Your guild</b></div><p class="on">Want to be the next one?</p>'),
-    big: (w, on) => (w ? `<div class="units">${['days', 'hours', 'minutes', 'seconds'].map((u, i) => `<div><b data-count="${i}">00</b><span>${u}</span></div>`).join('')}</div><p class="say">${on ? 'The guild war is today:' : 'until the next guild war:'} ${esc(w.title)}${w.example ? ' (example)' : ''}, ${WAR.when(w.at)}.</p>` : '<h2 class="tall">No war yet</h2><p class="say">Is your guild up for it?<br><a class="cta dark" href="war.html">Schedule a guild war</a></p>'),
+    pop: (w, on) => (w ? `<img src="img/logo-l.webp" alt="CONQUER" width="625" height="640"><p class="up">${on ? 'Guild war today' : 'Upcoming guild war'}</p>${w.home ? '<i class="tall">vs</i>' : ''}<div class="foe">${name(w.home ? w.B.name : w.title)}</div><p class="on">${WAR.when(w.at)}</p>` : '<img src="img/logo-l.webp" alt="CONQUER" width="625" height="640"><p class="up">No guild war yet</p><i class="tall">vs</i><div class="foe"><b class="tall" style="--n:10">Your guild</b></div><p class="on">Want to be the next one?</p>'),
+    big: (w, on) => (w ? `<div class="units">${['days', 'hours', 'minutes', 'seconds'].map((u, i) => `<div><b data-count="${i}">00</b><span>${u}</span></div>`).join('')}</div><p class="say">${on ? 'The guild war is today:' : 'until the next guild war:'} ${esc(w.title)}, ${WAR.when(w.at)}.</p>` : '<h2 class="tall">No war yet</h2><p class="say">Is your guild up for it?<br><a class="cta dark" href="war.html">Schedule a guild war</a></p>'),
   };
   const paintWars = () => { const w = WAR.next(), on = w && w.at <= Date.now(); $$('[data-war]').forEach((el) => { el.innerHTML = VIEW[el.dataset.war](w, on); }); if (!on) tick(); };
   paintWars(); document.addEventListener('store', paintWars);
 
   /* ───────── home ───────── */
   if (page === 'home') {
-    const crew = $('[data-crew]'), TINT = ['deep', 'orchid', 'violet'];
-    const officers = () => {
-      const l = TEAM.officers(), all = TEAM.list().length, rest = all - l.length;
-      crew.innerHTML = l.map((m, i) => `<a class="mate${i ? '' : ' boss'}" href="members.html?m=${m.id}"><div class="panel ${i ? TINT[i % 3] : 'violet'}">${face(m)}<span class="rank">${m.rank === 'Master' ? 'Guild leader' : 'Officer'}</span></div><h3 class="tall">${esc(m.name)} <span>${m.level}</span></h3><p>${m.rank}, ${jobs[m.job].name}</p></a>`).join('') + `<div class="rest">${rest ? `<p class="tall">And ${rest} more</p>` : ''}<a class="cta" href="members.html">See all members</a></div>`;
-      $('[data-total]').textContent = all;
+    const sec = $('.crew'), crew = $('[data-crew]'), TINT = ['deep', 'orchid', 'violet'];
+    const officers = () => { // our leader and officers, once they have their own card; the section waits until then
+      const l = TEAM.officers(), all = TEAM.list().length, rest = all - l.length, was = sec.hidden; sec.hidden = !l.length;
+      crew.innerHTML = l.map((m, i) => `<a class="mate${m.role === 'leader' && !i ? ' boss' : ''}" href="members.html?m=${m.id}"><div class="panel ${i ? TINT[i % 3] : 'violet'}">${face(m)}<span class="rank">${m.rank}</span></div><h3 class="tall" style="--n:${fitN(m)}">${esc(m.name)} <span>${m.level}</span></h3><p>${jobName(m)}</p></a>`).join('') + `<div class="rest">${rest ? `<p class="tall">And ${rest} more</p>` : ''}<a class="cta" href="members.html">See all members</a></div>`;
+      fitNames();
+      $('[data-total]').textContent = all ? `${all} ${all === 1 ? 'member' : 'members'}, every class welcome` : 'Every class welcome';
+      if (was !== sec.hidden) ScrollTrigger.refresh();
     };
     officers(); document.addEventListener('store', officers);
-    gsap.from('.crewg > *', { y: 90, opacity: 0, duration: 1, ease: 'expo.out', stagger: 0.07, scrollTrigger: { trigger: crew, start: 'top 85%' } });
+    if (!sec.hidden) gsap.from('.crewg > *', { y: 90, opacity: 0, duration: 1, ease: 'expo.out', stagger: 0.07, scrollTrigger: { trigger: crew, start: 'top 85%' } });
 
     // latest news: opens by itself once per visit, after the first sign of life (never on top of a page nobody touched yet)
     const news = $('#news'); let seen = false; try { seen = sessionStorage.getItem('conquer-news'); } catch { /* fine */ }
     const show = () => { popOpen(news); const box = $('.pop', news); box.tabIndex = -1; box.focus({ preventScroll: true }); gsap.from($$('.bout > *, .more > *', news), { y: 36, opacity: 0, duration: 0.7, ease: 'expo.out', stagger: 0.07, delay: 0.15, clearProps: 'transform,opacity' }); };
     $('[data-news]').addEventListener('click', show);
-    if (!seen) {
+    if (!seen && !STORE.justIn) {
       const born = performance.now(), kinds = ['pointermove', 'wheel', 'touchend', 'keydown', 'scroll']; let due = false;
       const wake = () => {
         if (due) return; due = true; kinds.forEach((k) => window.removeEventListener(k, wake));
@@ -65,22 +73,24 @@
   /* ───────── members ───────── */
   if (page === 'members') {
     const line = (j) => (jobs[j].tier === 3 ? jobs[j].from : j); // a Templar counts under Knight
-    const set = $('.filter .set'), list = $('.roster'), find = $('.filter input'); let cls = '';
-    let shown = []; const jobName = (m) => jobs[m.job].name, TINT = ['deep', 'violet', 'orchid'];
+    const bar = $('.filter'), set = $('.filter .set'), list = $('.roster'), find = $('.filter input'); let cls = '';
+    let shown = []; const TINT = ['deep', 'violet', 'orchid'];
     set.innerHTML = '<button type="button" data-c="" class="on">Everyone</button>' + classes.map((c) => `<button type="button" data-c="${c.id}" title="${c.name} and ${c.nextName}">${icon(c.id)}${c.name}</button>`).join('');
     const draw = (still) => {
-      const q = find.value.trim().toLowerCase();
-      const got = shown = TEAM.list().filter((m) => (!cls || line(m.job) === cls) && (!q || [m.name, jobName(m), m.rank].join(' ').toLowerCase().includes(q)));
-      list.innerHTML = got.length ? got.map((m, i) => `<button type="button" class="mate" data-m="${m.id}" data-col="${TINT[i % 3]}"><div class="panel ${TINT[i % 3]}">${face(m)}<span class="rank">${m.rank}</span></div><h2 class="tall">${esc(m.name)} <span>${m.level}</span></h2><p>${jobName(m)}</p></button>`).join('') : '<p class="none">No member matches that. Clear the search or pick another class.</p>';
-      if (!still) gsap.fromTo('.mate', { y: 46, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'expo.out', stagger: 0.035, clearProps: 'transform,opacity' });
+      const all = TEAM.list(), q = find.value.trim().toLowerCase(); bar.hidden = !all.length;
+      const got = shown = all.filter((m) => (!cls || line(m.job) === cls) && (!q || [m.name, jobName(m), m.rank].join(' ').toLowerCase().includes(q)));
+      list.innerHTML = !all.length ? '<div class="none"><p>Nobody is on the list yet. Members show up here as soon as our leader accepts them.</p><a class="cta" href="apply.html">Apply to CONQUER</a></div>'
+        : got.length ? got.map((m, i) => `<button type="button" class="mate" data-m="${m.id}" data-col="${TINT[i % 3]}"><div class="panel ${TINT[i % 3]}">${face(m)}<span class="rank">${m.rank}</span></div><h2 class="tall" style="--n:${fitN(m)}">${esc(m.name)} <span>${m.level}</span></h2><p>${jobName(m)}</p></button>`).join('') : '<p class="none">No member matches that. Clear the search or pick another class.</p>';
+      fitNames();
+      if (!still && got.length) gsap.fromTo('.mate', { y: 46, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'expo.out', stagger: 0.035, clearProps: 'transform,opacity' });
       ScrollTrigger.refresh();
     };
     set.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; cls = b.dataset.c; $$('button', set).forEach((x) => x.classList.toggle('on', x === b)); draw(); });
     find.addEventListener('input', () => draw());
     const pop = $('#mate');
     const card = (m, col) => {
-      const c = byId[line(m.job)], own = ME.id() === m.id; // a first-job player has no class page yet
-      $('.pop', pop).innerHTML = `<div class="panel ${col}">${face(m, false)}</div><div class="info"><button class="x" type="button" aria-label="Close">&times;</button><h2 class="tall" style="--n:${Math.max(7, m.name.length)}">${esc(m.name)}</h2><dl><div><dt>Rank</dt><dd>${m.rank}</dd></div><div><dt>Class</dt><dd>${jobName(m)}</dd></div><div><dt>Level</dt><dd>${m.level}</dd></div>${c ? `<div><dt>Role</dt><dd>${c.role}</dd></div><div><dt>Weapon</dt><dd>${c.weapon}</dd></div>` : ''}</dl>${own ? '<button class="cta" type="button" data-mine>Change my picture</button>' : c ? `<a class="cta" href="apply.html?class=${c.id}">Join as ${an(c.name)}</a>` : '<a class="cta" href="apply.html">Apply to CONQUER</a>'}</div>`;
+      const c = byId[line(m.job)]; // a first-job player has no class page yet
+      $('.pop', pop).innerHTML = `<div class="panel ${col}">${face(m, false)}</div><div class="info"><button class="x" type="button" aria-label="Close">&times;</button><h2 class="tall" style="--n:${Math.max(7, m.name.length)}">${esc(m.name)}</h2><dl><div><dt>Rank</dt><dd>${m.rank}</dd></div><div><dt>Class</dt><dd>${jobName(m)}</dd></div><div><dt>Level</dt><dd>${m.level}</dd></div>${c ? `<div><dt>Role</dt><dd>${c.role}</dd></div><div><dt>Weapon</dt><dd>${c.weapon}</dd></div>` : ''}</dl>${m.mine ? '<button class="cta" type="button" data-mine>Change my picture</button>' : c ? `<a class="cta" href="apply.html?class=${c.id}">Join as ${an(c.name)}</a>` : '<a class="cta" href="apply.html">Apply to CONQUER</a>'}</div>`;
       popOpen(pop);
     };
     list.addEventListener('click', (e) => { const b = e.target.closest('.mate'), m = b && shown.find((x) => x.id === b.dataset.m); if (m) card(m, b.dataset.col); });
@@ -91,7 +101,7 @@
     /* your own picture: choose it, drag and zoom it inside the card, save */
     const mine = $('.mine'), W = 720, HH = 864; let sig = '', cut = null;
     const own = () => {
-      const p = ME.player(), now = p ? [p.id, p.status, p.photo.length, p.photo.slice(-24)].join() : ''; if (now === sig) return; sig = now; cut = null; mine.hidden = !p; if (!p) return;
+      const p = ME.player(), now = p ? [p.id, p.status, p.photo].join() : ''; if (now === sig) return; sig = now; cut = null; mine.hidden = !p; if (!p) return;
       mine.innerHTML = p.status !== 'accepted' ? `<div class="mtxt"><h2 class="tall">Thanks, ${esc(p.name)}</h2><p>Your application is waiting for an answer. Once you are accepted, you can put your own character picture here.</p></div>`
         : `<div class="frame panel violet" tabindex="-1">${face(p, false)}</div><div class="mtxt"><h2 class="tall">This is your card, ${esc(p.name)}</h2><p>Put your own character on it. A screenshot from the game works well.</p><label class="q" for="pic">${p.photo ? 'Choose another picture' : 'Choose a picture'}</label><input id="pic" type="file" accept="image/*"><span class="err" role="alert"></span><div class="adj" hidden><p class="hint">Drag the picture to move it.</p><label class="q" for="zoom">Zoom</label><input id="zoom" type="range" min="1" max="5" step="0.01" value="1"><div class="acts"><button class="cta" type="button" data-save>Save my picture</button><button class="cta quiet" type="button" data-cancel>Cancel</button></div></div>${p.photo ? '<button class="textlink" type="button" data-default>Use the class picture again</button>' : ''}</div>`;
       ScrollTrigger.refresh();
@@ -115,9 +125,10 @@
     mine.addEventListener('keydown', (e) => { const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (!d || !cut || !e.target.closest('.frame')) return; e.preventDefault(); cut.x += d[0]; cut.y += d[1]; place(); });
     window.addEventListener('resize', () => cut && place());
     mine.addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b) return; const er = $('.err', mine);
-      if ('cancel' in b.dataset) { sig = ''; own(); } if ('default' in b.dataset) er.textContent = TEAM.photo(ME.id(), '');
-      if ('save' in b.dataset) { const c = document.createElement('canvas'); c.width = W; c.height = HH; const x = c.getContext('2d'); x.fillStyle = '#160a28'; x.fillRect(0, 0, W, HH); x.drawImage(cut.im, cut.x, cut.y, cut.w, cut.h); const bad = TEAM.photo(ME.id(), c.toDataURL('image/jpeg', 0.8)); er.textContent = bad; }
+      const b = e.target.closest('button'), p = ME.player(); if (!b || !p) return; const er = $('.err', mine), tell = (bad) => { if (bad && er.isConnected) er.textContent = bad; else if (bad) UI.toast(bad, true); };
+      if ('cancel' in b.dataset) { sig = ''; own(); }
+      if ('default' in b.dataset) busy(b, async () => tell(await TEAM.photo(p.id, '')));
+      if ('save' in b.dataset && cut) busy(b, async () => { const c = document.createElement('canvas'); c.width = W; c.height = HH; const x = c.getContext('2d'); x.fillStyle = '#160a28'; x.fillRect(0, 0, W, HH); x.drawImage(cut.im, cut.x, cut.y, cut.w, cut.h); const file = await UI.pack(c, false); tell(file ? await TEAM.photo(p.id, file) : 'That picture could not be saved. Try another one.'); });
     });
     own(); document.addEventListener('store', own);
   }
@@ -126,21 +137,21 @@
   if (page === 'events') {
     const D = { timeZone: 'Asia/Manila' };
     const rows = () => {
-      const wars = WAR.confirmed().map((w) => ({ at: w.at, title: 'Guild war', note: esc(w.title) + (w.example ? ' (example)' : ''), tag: `<a class="textlink" href="${link(w)}">See who plays</a>`, hot: true }));
-      $('.rows').innerHTML = [...wars, ...week.map((w) => ({ ...w, at: nextAt(w.day, w.h) }))].sort((a, b) => a.at - b.at).map((w) => {
+      const wars = WAR.confirmed();
+      $('.rows').innerHTML = wars.length ? wars.map((w) => {
         const d = new Date(w.at);
-        return `<li class="row${w.hot ? ' hot' : ''}"><time datetime="${d.toISOString()}">${d.toLocaleDateString('en-US', { ...D, weekday: 'long' })}, ${WAR.clock(w.at)}<small>${d.toLocaleDateString('en-US', { ...D, month: 'long', day: 'numeric' })}</small></time><h3 class="tall">${w.title}</h3><p>${w.note}</p><span class="tag">${w.tag}</span></li>`;
-      }).join('');
+        return `<li class="row${w.home ? ' hot' : ''}"><time datetime="${d.toISOString()}">${d.toLocaleDateString('en-US', { ...D, weekday: 'long' })}, ${WAR.clock(w.at)}<small>${d.toLocaleDateString('en-US', { ...D, month: 'long', day: 'numeric' })}</small></time><h3 class="tall">Guild war</h3><p>${esc(w.title)}</p><span class="tag"><a class="textlink" href="${link(w)}">See who plays</a></span></li>`;
+      }).join('') : '<li class="none">No guild war on the calendar yet. Once two guild leaders agree on a day, it shows up here. <a class="textlink" href="war.html">Schedule a guild war</a></li>';
     };
     rows(); document.addEventListener('store', rows);
-    gsap.from('.row', { x: -70, opacity: 0, duration: 0.8, ease: 'expo.out', stagger: 0.07, clearProps: 'transform,opacity', scrollTrigger: { trigger: '.rows', start: 'top 88%' } });
+    if ($('.row')) gsap.from('.row', { x: -70, opacity: 0, duration: 0.8, ease: 'expo.out', stagger: 0.07, clearProps: 'transform,opacity', scrollTrigger: { trigger: '.rows', start: 'top 88%' } });
   }
 
   /* ───────── gallery ───────── */
   if (page === 'gallery') {
     const shots = $$('.wall button'), pop = $('#light'), img = $('img', pop), cap = $('.ctl span', pop); let i = 0;
-    const show = (n) => { i = (n + shots.length) % shots.length; const t = $('img', shots[i]); img.src = t.src.replace('-s.webp', '-l.webp'); img.alt = t.alt; cap.textContent = `${t.alt}, ${i + 1} of ${shots.length}`; img.style.animation = 'none'; void img.offsetWidth; img.style.animation = ''; };
-    shots.forEach((b, n) => b.addEventListener('click', () => { show(n); popOpen(pop); }));
+    const show = (k) => { i = (k + shots.length) % shots.length; const t = $('img', shots[i]); img.src = t.src.replace('-s.webp', '-l.webp'); img.alt = t.alt; cap.textContent = `${t.alt}, ${i + 1} of ${shots.length}`; img.style.animation = 'none'; void img.offsetWidth; img.style.animation = ''; };
+    shots.forEach((b, k) => b.addEventListener('click', () => { show(k); popOpen(pop); }));
     $('[data-prev]', pop).addEventListener('click', () => show(i - 1)); $('[data-next]', pop).addEventListener('click', () => show(i + 1));
     window.addEventListener('keydown', (e) => { if (!pop.classList.contains('on')) return; if (e.key === 'ArrowLeft') show(i - 1); if (e.key === 'ArrowRight') show(i + 1); });
     gsap.from(shots, { y: 60, opacity: 0, duration: 0.9, ease: 'expo.out', stagger: 0.04, delay: 0.5, clearProps: 'transform,opacity' });
@@ -177,7 +188,8 @@
 
   /* ───────── apply ───────── */
   if (page === 'apply') {
-    const f = $('form'), range = $('#lv'), num = $('#lvn'), box = $('.jobs'), panel = $('.card .panel'), state = { job: byId[params.get('class')] ? params.get('class') : 'knight', level: 60, play: [], want: [] };
+    const sec = $('.apply'), gate = $('.dcfirst', sec), f = $('form', sec), done = $('.done', sec), range = $('#lv'), num = $('#lvn'), box = $('.jobs'), panel = $('.card .panel');
+    const state = { job: byId[params.get('class')] ? params.get('class') : 'knight', level: 60, play: [], want: [] }; let edit = false, mine = null, part = null;
     const tierOf = (l) => (l >= 165 ? 3 : l >= 60 ? 2 : l >= 15 ? 1 : 0);
     const fit = (job, tier) => { // keep the same family when the level moves someone up or down a job
       while (jobs[job].tier > tier) job = jobs[job].from;
@@ -195,46 +207,57 @@
     };
     const pick = (j) => { state.job = j; state.keep = j; let k = j; while (jobs[k].tier > 1) k = jobs[k].from; if (jobs[k].tier === 1) state.family = k; show(); };
     const level = (v) => { state.level = Math.min(190, Math.max(1, Math.round(+v) || 1)); show(); };
+    const chips = () => $$('.chips').forEach((c) => $$('button', c).forEach((b) => { const on = state[c.dataset.k].includes(b.textContent); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }));
+    const fill = (p) => { f.ign.value = p.name; f.msg.value = p.msg || ''; state.play = [...(p.play || [])]; state.want = [...(p.want || [])]; chips(); state.level = p.level; pick(jobs[p.job] ? p.job : 'vagrant'); }; // their own answers, back in the form
+    const sum = (p) => ['Application to CONQUER', '', `Name: ${p.name}`, `Level: ${p.level}`, `Class: ${jobName(p)}`, `Discord: ${p.discord || ''}`, `Plays: ${(p.play || []).join(', ')}`, ...((p.want || []).length ? [`Wants to: ${p.want.join(', ')}`] : []), ...(p.msg ? [`Message: ${p.msg}`] : [])].join('\n');
+    const role = () => { // which part this visitor gets: the sign-in notice, the form, "sent", or "you are in"
+      const u = ME.user(), p = ME.player() || mine, now = !u ? gate : p && (p.status === 'accepted' || !edit) ? done : f, key = [now === gate ? 0 : now === f ? 1 : 2, p ? [p.status, p.name, p.level, p.job, p.msg, (p.play || []).join(), (p.want || []).join()] : '', ME.boss()].join();
+      [gate, f, done].forEach((el) => { el.hidden = el !== now; }); sec.classList.toggle('nodc', !u); if (u) f.dc.value = u.discord;
+      if (key === part) return; part = key;
+      if (now === done) done.innerHTML = p.status === 'accepted' ? `<h2 class="tall">You are in</h2><p>Welcome to CONQUER, ${esc(p.name)}. Your card is on the Members page, and you can put your own character picture on it.</p><div class="acts"><a class="cta" href="members.html?m=${p.id}">See my card</a></div>`
+        : `<h2 class="tall">Application sent</h2><p>An officer reads it and messages you on Discord. Sign in here again on any device to see where it stands.</p><pre>${esc(sum(p))}</pre><div class="acts"><button class="cta bone" type="button" data-edit>Change my answers</button><a class="textlink" href="members.html">See the Members page</a></div>${ME.boss() ? '<p class="hint">You are CONQUER staff: accept yourself on <a class="textlink" href="leader.html">the leader page</a> to get your own card.</p>' : ''}`;
+      lenis.resize(); ScrollTrigger.refresh();
+    };
     range.addEventListener('input', () => level(range.value));
     num.addEventListener('input', () => num.value && level(num.value)); num.addEventListener('blur', () => { num.value = state.level; });
     box.addEventListener('click', (e) => { const b = e.target.closest('button'); b && pick(b.dataset.j); });
     f.ign.addEventListener('input', () => { if (f.ign.value.trim()) $('#e-ign').textContent = ''; show(); });
-    f.dc.addEventListener('input', () => { if (f.dc.value.trim()) $('#e-dc').textContent = ''; });
     $$('.chips').forEach((c) => c.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const a = state[c.dataset.k], i = a.indexOf(b.textContent); i < 0 ? a.push(b.textContent) : a.splice(i, 1); b.classList.toggle('on', i < 0); b.setAttribute('aria-pressed', i < 0); if (state.play.length) $('#e-play').textContent = ''; }));
     pick(state.job);
-    UI.dcGate($('.apply'), f, f.ign); // sign in with Discord before applying
     const err = (id, msg) => { $('#e-' + id).textContent = msg; return !msg; };
     f.addEventListener('submit', (e) => {
       e.preventDefault();
-      const ok = [err('ign', f.ign.value.trim() ? '' : 'Type your in-game name so we know who to invite.'), err('dc', f.dc.value.trim() ? '' : 'Type your Discord name so an officer can reach you.'), err('play', state.play.length ? '' : 'Pick at least one time you usually play.')];
-      if (ok.includes(false)) { const first = [f.ign, f.dc, $('[data-k="play"] button')][ok.indexOf(false)]; first.focus({ preventScroll: true }); lenis.scrollTo(first, { offset: -180 }); return; }
-      const lines = ['Application to CONQUER', '', `Name: ${f.ign.value.trim()}`, `Level: ${state.level}`, `Class: ${jobs[state.job].name}`, `Discord: ${f.dc.value.trim()}`, `Plays: ${state.play.join(', ')}`];
-      if (state.want.length) lines.push(`Wants to: ${state.want.join(', ')}`);
-      if (f.msg.value.trim()) lines.push(`Message: ${f.msg.value.trim()}`);
-      const bad = TEAM.apply({ name: f.ign.value, level: state.level, job: state.job, discord: f.dc.value, play: state.play, want: state.want, msg: f.msg.value }); if (bad) { err('ign', bad); lenis.scrollTo(f.ign, { offset: -180 }); return; }
-      const text = lines.join('\n');
-      $('.done pre').textContent = text; f.hidden = true; $('.done').hidden = false; lenis.resize(); lenis.scrollTo('.apply', { offset: -110 });
-      gsap.fromTo('.done', { x: -60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: 'expo.out' });
+      const ok = [err('ign', f.ign.value.trim() ? '' : 'Type your in-game name so we know who to invite.'), err('play', state.play.length ? '' : 'Pick at least one time you usually play.')];
+      if (ok.includes(false)) { const first = [f.ign, $('[data-k="play"] button')][ok.indexOf(false)]; first.focus({ preventScroll: true }); lenis.scrollTo(first, { offset: -180 }); return; }
+      busy($('[type=submit]', f), async () => {
+        const d = { name: f.ign.value.trim(), level: state.level, job: state.job, play: [...state.play], want: [...state.want], msg: f.msg.value.trim() }, bad = await TEAM.apply(d);
+        if (bad) { err('ign', bad); lenis.scrollTo(f.ign, { offset: -180 }); return; }
+        mine = { ...d, id: '', status: 'waiting', discord: (ME.user() || {}).discord || '' }; edit = false; role(); lenis.scrollTo('.apply', { offset: -110 }); // really saved: the server said so
+        gsap.fromTo(done, { x: -60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: 'expo.out' });
+      });
     });
-    $('[data-copy]').addEventListener('click', async (e) => { const b = e.currentTarget, t = $('.done pre').textContent; try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); } b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy my application'; }, 2000); });
-    $('[data-edit]').addEventListener('click', () => { $('.done').hidden = true; f.hidden = false; lenis.resize(); lenis.scrollTo('.apply', { offset: -110 }); });
+    done.addEventListener('click', (e) => { if (!e.target.closest('[data-edit]')) return; const p = ME.player() || mine; if (p) fill(p); edit = true; role(); lenis.scrollTo('.apply', { offset: -110 }); });
+    role(); document.addEventListener('store', role);
+    if (STORE.justIn && ME.user()) setTimeout(() => { lenis.scrollTo(sec, { offset: -110 }); if (!f.hidden) f.ign.focus({ preventScroll: true }); }, 1300); // back from Discord: straight to the form
   }
 
   /* ───────── schedule a guild war ───────── */
   if (page === 'war') {
-    const f = $('.war form'), need = $('.war .need'), grid = $('.days'), done = $('.war .done'); let day = '', sent = false;
-    const me = () => ME.guild(), foes = () => [...(ME.boss() ? [] : [GUILD.HOME]), ...GUILD.list().filter((g) => !g.example && g.id !== ME.id())];
+    const f = $('.war form'), need = $('.war .need'), grid = $('.days'), done = $('.war .done'); let day = '', sent = false, needs = '';
+    const me = () => ME.guild(), foes = () => [...(ME.boss() ? [] : [GUILD.HOME]), ...GUILD.list().filter((g) => g.id !== ME.id())];
     const to = () => f.to.value || 'conquer', foe = (w, id) => esc((w.A.id === id ? w.B : w.A).name);
     let want = params.get('vs'); // came from another guild's page
     const role = () => { // who may ask, and whom
-      const g = me(), l = foes(), was = want || f.to.value; f.to.innerHTML = l.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+      const g = me(), l = foes(), was = want || f.to.value, opts = l.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+      if (f.to.dataset.o !== opts) { f.to.dataset.o = opts; f.to.innerHTML = opts; }
       if (l.some((x) => x.id === was)) f.to.value = was; if (g) want = null;
       const free = ME.can() && l.length; f.hidden = sent || !free; need.hidden = sent || !!free; done.hidden = !sent;
-      if (free) $('[data-asking]').textContent = g.name;
-      else need.innerHTML = !g ? '<h2 class="tall">Add your guild first</h2><p>Only guilds on this site can schedule a war. CONQUER\'s leader checks each one, so both sides know the war is real.</p><a class="cta" href="add-guild.html">Add your guild</a>' : g.home ? '<h2 class="tall">No guild to fight yet</h2><p>Once you approve a guild, you can pick a day with them here.</p><a class="cta" href="leader.html">See who is waiting</a>' : `<h2 class="tall">Almost there</h2><p>CONQUER's leader is checking ${esc(g.name)}. Once your guild is approved, you can pick a day here.</p><a class="cta" href="guild.html?g=${g.id}">See your guild page</a>`;
+      if (free) { $('[data-asking]').textContent = g.name; return; }
+      const html = !g ? `<h2 class="tall">Add your guild first</h2><p>Only guilds on this site can schedule a war. CONQUER's leader checks each one, so both sides know the war is real.</p><a class="cta" href="add-guild.html">Add your guild</a>${ME.user() ? '' : '<p class="hint">Already added yours? <button class="textlink" type="button" data-signin>Sign in with Discord</button></p>'}` : g.home ? '<h2 class="tall">No guild to fight yet</h2><p>Once a guild is approved, you can pick a day with them here.</p><a class="cta" href="leader.html">See who is waiting</a>' : `<h2 class="tall">Almost there</h2><p>CONQUER's leader is checking ${esc(g.name)}. Once your guild is approved, you can pick a day here.</p><a class="cta" href="guild.html?g=${g.id}">See your guild page</a>`;
+      if (html !== needs) { needs = html; need.innerHTML = html; }
     };
     const today = WAR.dayOf(Date.now()), first = today.slice(0, 7), LAST = 3; let step = 0; // this month and the next three
-    const month = (n) => { const [y, m] = first.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)); };
+    const month = (k) => { const [y, m] = first.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + k, 1)); };
     const iso = (d) => d.toISOString().slice(0, 10), U = { timeZone: 'UTC' };
     const label = (d, o) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { ...U, ...o });
     const draw = (dir) => {
@@ -260,50 +283,59 @@
     f.to.addEventListener('change', () => { day = ''; say(); draw(); });
     f.addEventListener('submit', (e) => {
       e.preventDefault();
-      const g = GUILD.get(to()), mine = me(), w = { to: to(), note: f.gm.value.trim(), at: day && WAR.time(day, +f.hr.value) }, bad = day ? WAR.ask(w) : 'Pick a day on the calendar first.';
-      $('#e-day').textContent = bad; if (bad) { lenis.scrollTo(day ? '.picked' : '.cal', { offset: -150 }); return; }
-      $('pre', done).textContent = ['Guild war request', '', `${mine.name} vs ${g.name}`, WAR.when(w.at), ...(mine.home ? [] : [`Guild leader: ${mine.leader}`, `Discord: ${mine.discord}`]), ...(w.note ? [`Message: ${w.note}`] : [])].join('\n');
-      $('[data-them]', done).textContent = g.home ? "CONQUER's leader" : `The leader of ${g.name}`; $('[data-look]', done).href = g.home ? 'leader.html' : `guild.html?g=${g.id}`;
-      sent = true; day = ''; say(); role(); draw(); lenis.resize(); lenis.scrollTo('.war', { offset: -100 });
-      gsap.fromTo(done, { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: 'expo.out' });
+      if (!day) { $('#e-day').textContent = 'Pick a day on the calendar first.'; lenis.scrollTo('.cal', { offset: -150 }); return; }
+      busy($('[type=submit]', f), async () => {
+        const g = GUILD.get(to()), mine = me(), w = { to: to(), note: f.gm.value.trim(), at: WAR.time(day, +f.hr.value) }, bad = !g || !mine ? 'Pick a guild to fight.' : await WAR.ask(w);
+        $('#e-day').textContent = bad; if (bad) { lenis.scrollTo('.picked', { offset: -150 }); return; }
+        $('pre', done).textContent = ['Guild war request', '', `${mine.name} vs ${g.name}`, WAR.when(w.at), ...(mine.home ? [] : [`Guild leader: ${mine.leader}`, `Discord: ${mine.discord}`]), ...(w.note ? [`Message: ${w.note}`] : [])].join('\n');
+        $('[data-them]', done).textContent = g.home ? "CONQUER's leader" : `The leader of ${g.name}`; const look = $('[data-look]', done); look.hidden = !!mine.home; look.href = mine.home ? 'war.html' : `guild.html?g=${mine.id}`;
+        sent = true; day = ''; say(); role(); draw(); lenis.resize(); lenis.scrollTo('.war', { offset: -100 }); // really sent: the server said so
+        gsap.fromTo(done, { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: 'expo.out' });
+      });
     });
     $('[data-again]').addEventListener('click', () => { sent = false; f.gm.value = ''; role(); lenis.resize(); });
     role(); draw(); say(); document.addEventListener('store', () => { role(); draw(); });
     gsap.from($$('button', grid), { y: 40, opacity: 0, duration: 0.7, ease: 'expo.out', stagger: 0.014, delay: 0.5, clearProps: 'transform,opacity' });
   }
 
-  /* ───────── the leader's page ───────── */
+  /* ───────── the leader's page: only our leader and officers get in, by their Discord sign-in ───────── */
   if (page === 'leader') {
-    const said = $('.said'), desk = $('.desk'), door = $('.lead .need'), NONE = { players: 'No applications waiting. To try it, <a class="textlink" href="apply.html">apply as a player</a> and come back.', guilds: 'No new guilds waiting. To try it, <a class="textlink" href="add-guild.html">add a guild</a> and come back.', waiting: 'No guild war requests waiting.', full: 'Nobody is asking for the full page.', confirmed: 'No guild war is announced right now.', all: 'No other guilds yet.' };
+    const said = $('.said'), desk = $('.desk'), door = $('.lead .need'), NONE = { players: 'No applications waiting.', guilds: 'No new guilds waiting.', waiting: 'No guild war requests waiting.', full: 'Nobody is asking for the full page.', confirmed: 'No guild war is announced right now.', all: 'No other guilds yet.' }; let doors = '';
     const btn = (what, id, label, quiet) => `<button class="cta${quiet ? ' quiet' : ''}" type="button" data-do="${what}" data-id="${id}">${label}</button>`;
-    const gcard = (g, b) => `<article class="req"><div class="d">${crest(g)}</div><div class="g">${name(g.name)}<p>${g.example ? 'An example, until you approve the first guild.' : `Leader ${esc(g.leader)}, Discord ${esc(g.discord)}`}</p>${g.about && !g.example ? `<p class="nt">${esc(g.about)}</p>` : ''}<a class="textlink" href="guild.html?g=${g.id}">See the page</a></div><div class="b">${b}</div></article>`;
-    const pcard = (p) => `<article class="req"><div class="d"><span class="mini panel ${jobs[p.job].color}">${face(p)}</span></div><div class="g">${name(p.name)}<p>Level ${p.level} ${jobs[p.job].name}, Discord ${esc(p.discord)}</p><p>Plays: ${esc(p.play.join(', '))}${p.want.length ? `. Wants: ${esc(p.want.join(', '))}` : ''}</p>${p.msg ? `<p class="nt">${esc(p.msg)}</p>` : ''}</div><div class="b">${btn('accept', p.id, 'Accept')}${btn('turndown', p.id, 'Decline', 1)}</div></article>`;
+    const gcard = (g, b) => `<article class="req"><div class="d">${crest(g)}</div><div class="g">${name(g.name)}<p>Leader ${esc(g.leader)}, Discord ${esc(g.discord)}</p>${g.about ? `<p class="nt">${esc(g.about)}</p>` : ''}<a class="textlink" href="guild.html?g=${g.id}">See the page</a></div><div class="b">${b}</div></article>`;
+    const pcard = (p) => `<article class="req"><div class="d"><span class="mini panel ${(jobs[p.job] || jobs.vagrant).color}">${face(p)}</span></div><div class="g">${name(p.name)}<p>Level ${p.level} ${jobName(p)}, Discord ${esc(p.discord || '')}</p><p>Plays: ${esc((p.play || []).join(', '))}${(p.want || []).length ? `. Wants: ${esc(p.want.join(', '))}` : ''}</p>${p.msg ? `<p class="nt">${esc(p.msg)}</p>` : ''}</div><div class="b">${btn('accept', p.id, 'Accept')}${btn('turndown', p.id, 'Decline', 1)}</div></article>`;
     const LIST = {
       players: () => TEAM.waiting().map(pcard),
       guilds: () => GUILD.waiting().map((g) => gcard(g, btn('approve', g.id, 'Approve') + btn('refuse', g.id, 'Decline', 1))),
       waiting: () => WAR.waiting('conquer').map((w) => warCard(w, btn('confirmed', w.id, 'Confirm') + btn('declined', w.id, 'Decline', 1))),
       full: () => GUILD.asking().map((g) => gcard(g, btn('unlock', g.id, 'Unlock full page') + btn('lock', g.id, 'Not now', 1))),
       confirmed: () => WAR.confirmed().map((w) => warCard(w, `<a class="cta quiet" href="${link(w)}">Player lists</a>${btn('takedown', w.id, 'Take it down', 1)}`)),
-      all: () => GUILD.list().map((g) => gcard(g, g.example ? '' : (g.full === 'yes' ? btn('lock', g.id, 'Lock full page', 1) : btn('unlock', g.id, 'Unlock full page', 1)) + btn('remove', g.id, 'Remove', 1))),
+      all: () => GUILD.list().map((g) => gcard(g, (g.full === 'yes' ? btn('lock', g.id, 'Lock full page', 1) : btn('unlock', g.id, 'Unlock full page', 1)) + btn('remove', g.id, 'Remove', 1))),
     };
     const draw = () => {
-      const ok = ME.boss(); desk.hidden = !ok; door.hidden = ok; if (!ok) said.hidden = true;
-      $$('[data-list]').forEach((el) => { const l = ok ? LIST[el.dataset.list]() : []; el.innerHTML = l.join('') || `<p class="none">${NONE[el.dataset.list]}</p>`; });
+      const ok = ME.boss(), u = ME.user(); desk.hidden = !ok; door.hidden = ok;
+      if (!ok) {
+        said.hidden = true;
+        const html = u ? `<h2 class="tall">Leader only</h2><p>You are signed in as ${esc(u.discord)}. This page opens only for CONQUER's leader and officers.</p><a class="cta" href="index.html">Back to the front page</a>` : '<h2 class="tall">Leader only</h2><p>This page opens for CONQUER\'s leader and officers, once they sign in with Discord.</p><button class="cta" type="button" data-signin>Sign in with Discord</button>';
+        if (html !== doors) { doors = html; door.innerHTML = html; }
+      }
+      $$('[data-list]').forEach((el) => { const html = (ok ? LIST[el.dataset.list]() : []).join('') || `<p class="none">${NONE[el.dataset.list]}</p>`; if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } });
       ScrollTrigger.refresh();
     };
-    $('[data-boss]').addEventListener('click', () => ME.set('conquer'));
     $('.lead').addEventListener('click', (e) => {
       const b = e.target.closest('[data-do]'); if (!b) return; const k = b.dataset.do, id = b.dataset.id;
       if (k === 'remove' && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Remove for good?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Remove'; } }, 4000); return; }
       const w = [...WAR.waiting('conquer'), ...WAR.confirmed()].find((x) => x.id === id), g = GUILD.get(id), pl = TEAM.waiting().find((x) => x.id === id), who = esc(w ? w.title : pl ? pl.name : g ? g.name : '');
-      const bad = { accept: () => TEAM.answer(id, 'accepted'), turndown: () => TEAM.answer(id, 'declined'), approve: () => GUILD.answer(id, 'approved'), refuse: () => GUILD.answer(id, 'declined'), remove: () => GUILD.answer(id, 'removed'), unlock: () => GUILD.unlock(id, true), lock: () => GUILD.unlock(id, false), confirmed: () => WAR.answer(id, 'confirmed'), declined: () => WAR.answer(id, 'declined'), takedown: () => WAR.answer(id, 'declined') }[k]();
-      const good = { accept: `Accepted. ${who} is on the members page and can add a picture now. <a class="textlink" href="members.html">See all members</a>`, turndown: `Declined. ${who} is not on the site.`, approve: `Approved. ${who} is on the site and can schedule guild wars. <a class="textlink" href="guilds.html">See all guilds</a>`, refuse: `Declined. ${who} was never shown to anyone.`, remove: `Removed. ${who} and its guild wars are off the site.`, unlock: `Unlocked. ${who} has the full page now.`, lock: `${who} has the small page.`, confirmed: `Confirmed. ${who} is on the front page. <a class="textlink" href="index.html">See it</a>`, declined: `Declined. ${who} was never announced.`, takedown: `Taken down. ${who} is off the front page.` }[k];
-      said.hidden = false; said.classList.toggle('bad', !!bad); said.innerHTML = bad ? esc(bad) : good;
-      gsap.fromTo(said, { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: 'expo.out' }); lenis.scrollTo('.lead', { offset: -110 });
+      busy(b, async () => {
+        const bad = await { accept: () => TEAM.answer(id, 'accepted'), turndown: () => TEAM.answer(id, 'declined'), approve: () => GUILD.answer(id, 'approved'), refuse: () => GUILD.answer(id, 'declined'), remove: () => GUILD.answer(id, 'removed'), unlock: () => GUILD.unlock(id, true), lock: () => GUILD.unlock(id, false), confirmed: () => WAR.answer(id, 'confirmed'), declined: () => WAR.answer(id, 'declined'), takedown: () => WAR.answer(id, 'declined') }[k]();
+        const good = { accept: `Accepted. ${who} is on the members page and can add a picture now. <a class="textlink" href="members.html">See all members</a>`, turndown: `Declined. ${who} is not on the site.`, approve: `Approved. ${who} is on the site and can schedule guild wars. <a class="textlink" href="guilds.html">See all guilds</a>`, refuse: `Declined. ${who} was never shown to anyone.`, remove: `Removed. ${who} and its guild wars are off the site.`, unlock: `Unlocked. ${who} has the full page now.`, lock: `${who} has the small page.`, confirmed: `Confirmed. ${who} is on the front page. <a class="textlink" href="index.html">See it</a>`, declined: `Declined. ${who} was never announced.`, takedown: `Taken down. ${who} is off the front page.` }[k];
+        said.hidden = false; said.classList.toggle('bad', !!bad); said.innerHTML = bad ? esc(bad) : good;
+        gsap.fromTo(said, { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: 'expo.out' }); lenis.scrollTo('.lead', { offset: -110 });
+      });
     });
     draw(); document.addEventListener('store', draw);
   }
 
   begin();
-  if (location.hash) setTimeout(() => { const t = document.querySelector(location.hash); t && lenis.scrollTo(t, { offset: -70 }); }, 700);
-})();
+  if (location.hash) setTimeout(() => { let t = null; try { t = document.querySelector(location.hash); } catch { /* not a place on this page */ } t && lenis.scrollTo(t, { offset: -70 }); }, 700);
+});
