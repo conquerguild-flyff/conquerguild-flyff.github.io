@@ -108,6 +108,7 @@ STORE.ready.then(function () {
     // our leader and officers: what waits for them on the leader page. New players for CONQUER, and players applying to other guilds (CONQUER checks those first)
     const wnote = $('.waitnote'), wp = $('[data-w="players"]', wnote), wa = $('[data-w="asks"]', wnote);
     const waiting = () => {
+      if (!wnote || !wp || !wa) return; // a members page cached from before this version: leave it as it is
       const boss = ME.boss(), n = boss ? TEAM.waiting().length : 0, k = boss ? GUILD.asks().length : 0;
       wnote.hidden = !n && !k; wp.hidden = !n; wa.hidden = !k;
       if (n) wp.textContent = `${n} ${n === 1 ? 'player' : 'players'} waiting for approval`;
@@ -265,7 +266,7 @@ STORE.ready.then(function () {
       const u = ME.user(), p = ME.player() || mine, member = !!p && p.status === 'accepted', now = !u ? gate : p && !edit ? done : f, key = [now === gate ? 0 : now === f ? 1 : 2, p ? [p.status, p.name, p.level, p.job, p.msg, p.guild, (p.play || []).join(), (p.want || []).join()] : '', ME.boss(), saved].join();
       [gate, f, done].forEach((el) => { el.hidden = el !== now; }); sec.classList.toggle('nodc', !u); if (u) f.dc.value = u.discord;
       mnote.hidden = !member; sendb.textContent = member ? 'Save my details' : 'Send my application';
-      $('.gnow', f).hidden = member; // a member is in CONQUER now: the question about another guild is only for applying
+      const gq = $('.gnow', f); if (gq) gq.hidden = member; // a member is in CONQUER now: the question about another guild is only for applying
       if (key === part) return; part = key;
       if (now === done) done.innerHTML = member ? `<h2 class="tall">You are in</h2>${saved ? '<p class="said">Saved. Your card shows your new details.</p>' : ''}<p>Welcome to CONQUER, ${esc(p.name)}. Your card is on the Members page, and you can put your own character picture on it. Levelled up, changed class or renamed in the game? Change your details here, with no new approval.</p><div class="acts"><a class="cta" href="members?m=${p.id}">See my card</a><button class="cta bone" type="button" data-edit>Change my details</button></div>`
         : `<h2 class="tall">Application sent</h2><p>An officer reads it and messages you on Discord. Sign in here again on any device to see where it stands.</p><pre>${esc(sum(p))}</pre><div class="acts"><button class="cta bone" type="button" data-edit>Change my answers</button><a class="textlink" href="members">See the Members page</a></div>${ME.boss() ? '<p class="hint">You are CONQUER staff: accept yourself on <a class="textlink" href="leader">the leader page</a> to get your own card.</p>' : ''}`;
