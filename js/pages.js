@@ -6,13 +6,10 @@ STORE.ready.then(function () {
   const an = (w) => (/^[AEIOU]/.test(w) ? 'an ' : 'a ') + w;
   const params = new URLSearchParams(location.search);
 
-  // how each character sits on its panel: size, then nudges so the face lands in the middle
-  const FIG = { knight: [1.02, -8, 4], blade: [1.02, -7, 0], ranger: [0.98, 2, -6], jester: [1, -2, 0], elementor: [1, 3, 0], psykeeper: [1, 0, 0], billposter: [1, -7, 0], ringmaster: [1, -3, 0], templar: [1, 0, 0], slayer: [1, 2, 0], crackshooter: [1, 0, 0], harlequin: [1, 2, 0], arcanist: [1, -9, 0], mentalist: [1, 0, 0], forcemaster: [1, 0, 0], seraph: [1, 5, 0], mercenary: [1, 0, 0], acrobat: [1, -5, 0], assist: [0.665, -12, 0], magician: [1, 9, 0], vagrant: [1, 6, 0] };
-  const fig = (id, lazy = true) => { const k = FIG[id] ? id : 'vagrant', [s, x, y] = FIG[k]; return `<img class="fig" src="img/c/${k}.webp" alt="${(jobs[k] || jobs.vagrant).name}, Flyff Universe class artwork" draggable="false"${lazy ? ' loading="lazy"' : ''} style="--fs:${s};--fx:${x}%;--fy:${y}%">`; };
+  const { fig, icon } = VIEWS; // the class art and the small class icons (js/views.js)
   const fitN = (m) => m.name.length + String(m.level).length + 1; // letters a card heading has to fit on one line: the styles make a long one smaller
   const fitNames = UI.fit; // and the exact fit, for names made of the widest letters or of another alphabet
   const face = (m, lazy = true) => (m.photo ? `<img class="own" src="${esc(m.photo)}" alt="Character picture of ${esc(m.name || 'this player')}"${lazy ? ' loading="lazy"' : ''}>` : fig(m.job, lazy)); // their own picture, or the class art
-  const icon = (id) => `<img src="img/i/${id}.png" width="64" height="64" alt="">`;
   const jobName = (m) => (jobs[m.job] || jobs.vagrant).name;
   const swap = (panel, id) => { // the new character cuts in over the old one
     const old = $('.fig', panel); if (old && old.dataset.id === id) return;
@@ -153,33 +150,20 @@ STORE.ready.then(function () {
     gsap.from(shots, { y: 60, opacity: 0, duration: 0.9, ease: 'expo.out', stagger: 0.04, delay: 0.5, clearProps: 'transform,opacity' });
   }
 
-  /* ───────── guides ───────── */
+  /* ───────── guides: tools/build.js already wrote them into the page with js/views.js, so here they only move ───────── */
   if (page === 'guide-classes') {
-    const m = (label, v, max, txt, col) => `<div><span>${label}</span><i style="--v:${(v / max) * 100};--m:${col}"></i><b>${txt}</b></div>`;
-    $('.stats').innerHTML = classes.map((c) => `<article class="stat"><div class="panel ${c.color}">${fig(c.id)}</div><div><h2 class="tall">${c.name}</h2><p class="role">${c.role}. ${c.weapon}.</p><p class="line">${c.line}</p></div><div class="meters">${m('HP per level', c.hp, 40, c.hp, 'var(--violet)')}${m('Attack speed', c.speed, 87, c.speed, 'var(--orchid)')}${m('Critical rate', c.crit, 4, 'x' + c.crit, 'var(--silver)')}${m('Block', c.block, 1.2, 'x' + c.block, 'var(--pale)')}</div></article>`).join('');
+    const st = $('.stats'); if (!st.childElementCount) st.innerHTML = VIEWS.classCards();
     $$('.stat').forEach((s) => gsap.from($$('.meters i', s), { scaleX: 0, transformOrigin: '0 50%', duration: 0.9, ease: 'expo.out', stagger: 0.07, scrollTrigger: { trigger: s, start: 'top 85%' } }));
   }
   if (page === 'guide-jobs') {
-    const node = (id, t, small) => `<div class="node t${t}">${icon(id)}<div><b class="tall">${jobs[id].name}</b><small>${small}</small></div></div>`;
-    $('.tree').innerHTML = ['mercenary', 'acrobat', 'magician', 'assist'].map((f) => { const two = classes.filter((c) => c.from === f); return `<div class="branch">${node(f, 1, 'Level 15 to 60')}<div class="pair">${two.map((c) => node(c.id, 2, 'Level 60 to 165')).join('')}</div><div class="pair">${two.map((c) => node(c.next, 3, 'Level 165 to 190')).join('')}</div></div>`; }).join('');
+    const tr = $('.tree'); if (!tr.childElementCount) tr.innerHTML = VIEWS.tree();
     gsap.utils.toArray('.branch').forEach((b) => gsap.from($$('.node', b), { x: -60, opacity: 0, duration: 0.8, ease: 'expo.out', stagger: 0.06, scrollTrigger: { trigger: b, start: 'top 90%' } }));
   }
   if (page === 'guide-dungeons') {
-    const r = $('#lvl'), out = $('.lvl output');
-    const wait = (h) => (h >= 168 ? 'once a week' : h === 1 ? 'again after 1 hour' : `again after ${h} hours`);
-    const who = { partyorsolo: 'Party or solo', party: 'Party', solo: 'Solo', guild: 'Guild only', guildorsolo: 'Guild or solo' };
-    const cap = (s) => s[0].toUpperCase() + s.slice(1);
-    const card = (d) => `<article class="dcard ${/guild/.test(d.who) ? 'guild' : ''}"><h3 class="tall">${esc(d.name)}</h3><p>${cap(d.diff.join(', '))}. Level ${d.min} to ${d.max}.<br>${who[d.who]}, ${wait(d.wait)}.</p></article>`;
-    const draw = () => {
-      const l = +r.value; out.textContent = l; r.style.setProperty('--f', ((l - 1) / 189) * 100);
-      const can = dungeons.filter((d) => l >= d.min && l <= d.max);
-      // "solo" and "party" versions of the same floor read as one line
-      const merged = []; can.forEach((d) => { const t = merged.find((x) => x.name === d.name && x.min === d.min && x.max === d.max && /^(solo|party)$/.test(x.who) && /^(solo|party)$/.test(d.who)); if (t) t.who = 'partyorsolo'; else merged.push({ ...d }); });
-      const guild = merged.filter((d) => /guild/.test(d.who)), boss = merged.filter((d) => !/guild/.test(d.who) && d.wait === 24), hour = merged.filter((d) => d.wait === 1);
-      const next = dungeons.filter((d) => d.min > l && d.diff[0] !== 'story').sort((a, b) => a.min - b.min)[0];
-      $('.found').innerHTML = [['Dungeons', hour], ['Daily runs and bosses', boss], ['With the guild', guild]].filter(([, x]) => x.length).map(([t, x]) => `<h2 class="tall gh">${t}</h2><div class="dun">${x.map(card).join('')}</div>`).join('') + (next ? `<p class="note">Next to open: ${esc(next.name)} (${next.diff[0]}) at level ${next.min}.</p>` : '');
-    };
-    r.addEventListener('input', draw); draw();
+    const r = $('#lvl'), out = $('.lvl output'), found = $('.found');
+    const draw = () => { const l = +r.value; out.textContent = l; r.style.setProperty('--f', ((l - 1) / 189) * 100); found.innerHTML = VIEWS.dungeonList(l); };
+    r.addEventListener('input', draw);
+    if (+r.value !== +r.defaultValue || !found.childElementCount) draw(); // the list for the starting level is in the page already; a browser can bring back another level on Back
   }
 
   /* ───────── apply ───────── */
@@ -354,6 +338,7 @@ STORE.ready.then(function () {
       if (tb.dataset.h !== t) { tb.dataset.h = t; tb.innerHTML = t; }
       const h = [...WAR.confirmed().filter(WAR.started), ...WAR.past()].map(res).join('') || '<p class="none">No guild war has been played yet. The first result shows up here.</p>';
       if (rs.dataset.h !== h) { rs.dataset.h = h; rs.innerHTML = h; }
+      tb.parentNode.classList.add('on'); // the lines under the leaderboard show from now on (css/guilds.css keeps their room until then)
       ScrollTrigger.refresh();
     };
     draw(); document.addEventListener('store', draw);

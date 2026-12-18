@@ -418,3 +418,19 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
 @media (max-width: 360px) {
   .lb tbody th a .cr { display: none; }
 }
+
+/* ───────── room kept for what the server sends after the page shows, so nothing on the first screen jumps when it lands ─────────
+   each size is the smallest the block can be once it is filled: the leaderboard with CONQUER alone, one row of guild cards,
+   a countdown, five weeks of the calendar. The lines under the leaderboard come together with it. */
+.lbs { min-height: calc(315px + 248 * var(--u)); }
+.lbs:not(.on) > :not([data-table]) { display: none; }
+.glds:empty { min-height: calc(188px + 330 * var(--u)); }
+.bigcount:empty { min-height: calc(305 * var(--u)); }
+.days:empty { min-height: calc(5 * (74 * var(--u) + 12px) + 4 * 6px); }
+.mo h2:empty::before { content: "\a0"; }
+@media (max-width: 767px) {
+  .lbs { min-height: 500px; }
+  .glds:empty { min-height: 330px; }
+  .bigcount:empty { min-height: 240px; }
+  .days:empty { min-height: calc(5 * 54px + 4 * 4px); }
+}
