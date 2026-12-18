@@ -79,14 +79,15 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
   };
 
   /* ───────── the copy this visitor may see ───────── */
-  const GID = /guild\.html$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : null; // on a guild's page its long lists come along
-  const blank = () => ({ me: 'visitor', rev: -1, user: null, guilds: [], wars: [], chat: [], players: [] });
+  const GID = /\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : null; // on a guild's page its long lists come along
+  const WID = /\/match(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('w') || null : null; // on a war's page the line-ups of an older war come along
+  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [] });
   const sigOf = (s) => JSON.stringify({ ...s, now: 0 });
   let snap = blank(), fresh = false, cur = null, next = null;
   const ping = () => document.dispatchEvent(new Event('store'));
   const fetchAll = async () => {
-    let r; try { r = await rpc('snapshot', GID ? { p_guild: GID } : {}); } catch { return OOPS; } if (r.bad || !r.v || typeof r.v !== 'object') return r.bad || OOPS;
-    const was = sigOf(snap); snap = { ...blank(), ...r.v }; fresh = true; ls.set(CKEY, { uid: ses ? ses.uid : '', guild: GID, at: Date.now(), data: snap });
+    let r; try { r = await rpc('snapshot', { ...(GID ? { p_guild: GID } : {}), ...(WID ? { p_war: WID } : {}) }); } catch { return OOPS; } if (r.bad || !r.v || typeof r.v !== 'object') return r.bad || OOPS;
+    const was = sigOf(snap); snap = { ...blank(), ...r.v }; fresh = true; ls.set(CKEY, { uid: ses ? ses.uid : '', guild: GID, war: WID, at: Date.now(), data: snap });
     if (sigOf(snap) !== was) ping(); return '';
   };
   // looks again. One at a time: whoever asks while one is on its way gets the one after it, so it is never older than their change
@@ -96,7 +97,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
     return next;
   };
   // the page may draw as soon as there is something to show: the copy from a moment ago, or the server's first answer
-  const saved = ls.get(CKEY), mine = saved && saved.data && saved.uid === (ses ? ses.uid : '') && (!GID || saved.guild === GID) ? saved : null;
+  // a copy made on another page has no long lists of this guild, and no line-ups of an older war: those pages wait for the server instead
+  const saved = ls.get(CKEY), mine = saved && saved.data && saved.uid === (ses ? ses.uid : '') && (!GID || saved.guild === GID) && (!WID || saved.war === WID || (saved.data.wars || []).some((w) => w.id === WID)) ? saved : null;
   let ready, synced;
   if (mine && Date.now() - mine.at < 10 * 60e3 && !justIn) { snap = { ...blank(), ...mine.data }; synced = load(); ready = Promise.resolve(); }
   else { synced = load(); ready = Promise.race([synced, new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).then(() => { if (!fresh && mine) snap = { ...blank(), ...mine.data }; }); } // no answer in 4 seconds: an old copy is better than an empty page
@@ -125,7 +127,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
   const dayOf = (at) => new Date(at + 8 * H).toISOString().slice(0, 10);
   const hourText = (h) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
   const date = (at, o) => new Date(at).toLocaleDateString('en-US', { ...M, ...(o || { weekday: 'long', month: 'long', day: 'numeric' }) });
-  const clock = (at) => hourText(new Date(at + 8 * H).getUTCHours());
+  const clock = (at) => { const d = new Date(at + 8 * H), m = d.getUTCMinutes(); return m ? hourText(d.getUTCHours()).replace(' ', ':' + String(m).padStart(2, '0') + ' ') : hourText(d.getUTCHours()); }; // 9 PM, 8:30 PM
   const when = (at) => `${date(at)}, ${clock(at)} Philippine time`;
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -144,7 +146,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
     await load(); return '';
   };
   const ME = {
-    id: () => snap.me, boss: () => snap.me === 'conquer', guild: myGuild,
+    id: () => snap.me, boss: () => snap.me === 'conquer', lead: () => !!snap.lead, guild: myGuild, // lead: our guild leader, who alone hands out the officer role
     can: () => { const g = myGuild(); return !!g && g.status === 'approved'; }, // may ask for wars and write in the chat
     player: () => snap.players.find((p) => p.mine) || null,                     // their own application or member card
     user: () => snap.user,                                                      // { discord, shown, avatar } once signed in with Discord
@@ -185,6 +187,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
     waiting: () => snap.players.filter((p) => p.status === 'waiting'),
     apply: (d) => change('team_apply', { p_item: { name: d.name, level: d.level, job: d.job, play: d.play, want: d.want, msg: d.msg } }), // the Discord name comes from the sign-in, not from the form
     answer: (pid, status) => change('team_answer', { p_pid: pid, p_status: status }),
+    role: (pid, role) => change('team_role', { p_pid: pid, p_role: role }), // 'officer', or '' for a plain member; the server lets only our guild leader do it
     photo: async (pid, file) => { // file: their new picture, or '' to go back to the class art
       const old = (snap.players.find((p) => p.id === pid) || {}).photo; let url = '';
       if (file) { const up = await upload('me', file); if (up.bad) return up.bad; url = up.url; }
@@ -194,18 +197,34 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME } = (() => {
 
   /* ───────── guild wars ───────── */
   const alive = (w) => w.at > Date.now() || dayOf(w.at) === dayOf(Date.now()); // up until the end of its day
-  const dress = (w) => { const A = find(w.a), B = find(w.b); if (!A || !B || A.status !== 'approved' || B.status !== 'approved') return null; const [L, R] = B.home ? [B, A] : [A, B]; return { ...w, A: L, B: R, title: `${L.name} vs ${R.name}`, home: !!(A.home || B.home) }; };
+  const dress = (w) => { const A = find(w.a), B = find(w.b); if (!A || !B || A.status !== 'approved' || B.status !== 'approved') return null; const [L, R] = B.home ? [B, A] : [A, B]; const star = w.spawn === 'lodestar' ? A : w.spawn === 'lodelight' ? B : null; return { ...w, A: L, B: R, title: `${L.name} vs ${R.name}`, home: !!(A.home || B.home), star, light: star && (star === A ? B : A) }; }; // star, light: who respawns at the Lodestar and who at the Lodelight (the asking guild chose)
   const pick = (status) => snap.wars.filter((w) => w.status === status && alive(w)).map(dress).filter(Boolean).sort((x, y) => x.at - y.at);
   const confirmed = () => pick('confirmed');
   const has = (w, gid) => w.a === gid || w.b === gid;
+  // the rules a guild can tick when it asks for a war, in the guild leaders' own words
+  const RULES = [['raid', 'No base raid.'], ['buffers', 'All base buffers and alts must surrender immediately to avoid a mass-killing raid.'], ['giveup', 'Give up RM are not allowed on their battlefield.'], ['glhunt', 'No GL hunt.'], ['fly', 'No fly.'], ['trashtalk', 'Strictly no trashtalk (emoticons are allowed).'], ['heal', 'No outsider resu/heal.'], ['buffs', 'Allowed outsider buffs.']];
+  const past = () => (snap.past || []).map(dress).filter(Boolean).sort((x, y) => y.at - x.at); // wars of earlier days, newest first
+  // the leaderboard: every guild on the site. Guilds with a result first, by wins, then fewer losses, then more draws
+  const table = () => { const t = Object.fromEntries((snap.table || []).map((r) => [r.g, r])); return [HOME, ...snap.guilds.filter((g) => g.status === 'approved')].map((g) => { const r = t[g.id] || {}; return { g, w: r.w || 0, d: r.d || 0, l: r.l || 0 }; }).sort((x, y) => (y.w + y.d + y.l ? 1 : 0) - (x.w + x.d + x.l ? 1 : 0) || y.w - x.w || x.l - y.l || y.d - x.d || (y.g.home ? 1 : 0) - (x.g.home ? 1 : 0) || x.g.name.localeCompare(y.g.name)); };
   const upNext = () => { const all = confirmed(); return all.find((w) => w.home) || all[0] || null; }; // ours first
   const WAR = {
     time, dayOf, hourText, date, clock, when, confirmed, next: upNext, has, esc,
-    get: (wid) => confirmed().find((w) => w.id === wid) || null,
+    get: (wid) => confirmed().find((w) => w.id === wid) || past().find((w) => w.id === wid) || null,
+    RULES, SPAWN: { lodestar: 'Lodestar', lodelight: 'Lodelight' }, past, table,
+    rules: (w) => RULES.filter(([k]) => (w.rules || []).includes(k)).map(([, t]) => t),
+    span: (w) => `${clock(w.at)} to ${clock(w.at + (w.mins || 60) * 60000)}`,                 // 9 PM to 10 PM
+    regroup: (w) => (w.regroup ? clock(w.at - w.regroup * 60000) : ''),                          // 8:30 PM
+    started: (w) => w.at <= Date.now(),
+    due: (gid) => [...confirmed(), ...past()].filter((w) => has(w, gid) && w.at <= Date.now() && w.at > Date.now() - 14 * 24 * H && !WAR.winner(w) && !WAR.said(w, gid)), // played, and this guild has not said who won yet
+    said: (w, gid) => (w.won || {})[gid] || '',                                                   // what that guild's leader reported: a guild id, 'draw' or nothing yet
+    winner: (w) => { const x = (w.won || {})[w.a]; return x && x === (w.won || {})[w.b] ? x : ''; }, // counts once both leaders say the same
+    mvpOf: (w, gid) => (w.mvp || {})[gid] || '',
+    result: (wid, won) => change('war_result', { p_wid: wid, p_won: won }),
+    mvp: (wid, name) => change('war_mvp', { p_wid: wid, p_name: name }),
     others: () => { const t = upNext(); return confirmed().filter((w) => !t || w.id !== t.id); },
     waiting: (gid) => pick('waiting').filter((w) => w.b === gid), // they have to answer these
     sent: (gid) => pick('waiting').filter((w) => w.a === gid),
-    ask: (d) => change('war_ask', { p_to: d.to, p_at: d.at, p_note: d.note || '' }),
+    ask: (d) => change('war_ask', { p_to: d.to, p_at: d.at, p_note: d.note || '', p_mins: d.mins || 60, p_regroup: d.regroup || 0, p_place: d.place || '', p_spawn: d.spawn || '', p_rules: d.rules || [] }),
     answer: (wid, status) => change('war_answer', { p_wid: wid, p_status: status }),
     players: (w, gid) => (w.players && w.players[gid]) || [],
     join: (wid, gid, names, hugot) => change('war_join', { p_wid: wid, p_gid: gid, p_names: names.map((x) => String(x).trim()).filter(Boolean), p_hugot: !!hugot }),

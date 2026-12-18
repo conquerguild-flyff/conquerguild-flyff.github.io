@@ -1,0 +1,44 @@
+# CONQUER
+
+> CONQUER is a casual guild in Flyff Universe, the free browser MMORPG by Gala Lab. The guild plays for fun, welcomes every class, and runs friendly guild wars with other guilds to get a break from leveling and dungeons. This is the guild's own website: https://conquerguild-flyff.github.io/
+
+All times on the site are Philippine time (UTC+8). The site is fan-made and is not run by Gala Lab.
+
+## Join the guild
+
+- [Apply](https://conquerguild-flyff.github.io/apply): Players sign in with their Discord account and fill in one form: character name, level, class, when they play and what they want to do. The guild leader or an officer answers on Discord. Accepted players get a card on the members page and can add their own picture.
+- [Members](https://conquerguild-flyff.github.io/members): Everyone in CONQUER with class, level and rank (guild leader, officer or member).
+
+## Guild wars
+
+- [News and events](https://conquerguild-flyff.github.io/events): The next guild wars with the day, the time and who plays, plus the latest guild news.
+- [Schedule a guild war](https://conquerguild-flyff.github.io/war): A guild leader picks a day on the calendar and asks CONQUER, or any other guild on the site, for a guild war. The request names the start time, how long the war lasts, when to regroup, the location (for example Flaris, Channel 2), which guild respawns at the Lodestar and which at the Lodelight, and the rules the two leaders agreed on. Nothing is announced until the other leader confirms. A confirmed war is shown on the front page as a complete announcement.
+- [Guild war rankings](https://conquerguild-flyff.github.io/rankings): The guild war leaderboard: wars, wins, draws and losses of every guild, and the latest results. After a war each of the two guild leaders reports who won. A result counts once both report the same, and each leader names the MVP of their own side.
+
+Rules a guild can tick when it asks for a war:
+
+- No base raid.
+- All base buffers and alts must surrender immediately to avoid a mass-killing raid.
+- Give up RM are not allowed on their battlefield.
+- No GL hunt.
+- No fly.
+- Strictly no trashtalk (emoticons are allowed).
+- No outsider resu/heal.
+- Allowed outsider buffs.
+
+Hugot means a player pulled in from outside the guild for one war. Each side can bring 5 at most.
+
+## Other guilds
+
+- [Guilds](https://conquerguild-flyff.github.io/guilds): Every guild on the site, each with its own page and its next guild war. CONQUER's leader checks every guild before it is shown, so every war on the site is a real one.
+- [Add your guild](https://conquerguild-flyff.github.io/add-guild): Guild leaders sign in with Discord and add their guild. Once it is approved, the guild has its own page and can schedule guild wars.
+
+## Guides for new players
+
+- [Guides](https://conquerguild-flyff.github.io/guides): Short Flyff Universe guides written by the guild.
+- [Which class to pick](https://conquerguild-flyff.github.io/guide-classes): The eight classes compared: HP per level, attack speed, critical rate and block, with the role each one plays.
+- [Job changes by level](https://conquerguild-flyff.github.io/guide-jobs): Every job path from Vagrant to the third job. Jobs change at levels 15, 60 and 165.
+- [Dungeons by level](https://conquerguild-flyff.github.io/guide-dungeons): Every dungeon, boss and guild run by level, with difficulty and waiting time.
+- [Gallery](https://conquerguild-flyff.github.io/gallery): Official Flyff Universe artwork picked by the guild.
+
+Flyff Universe characters, artwork and icons: Copyright Gala Lab Corp. All rights reserved.

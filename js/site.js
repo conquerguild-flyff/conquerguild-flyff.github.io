@@ -33,7 +33,8 @@ STORE.ready.then(function () {
   window.addEventListener('pageshow', (e) => { if (e.persisted) { open(); menu(false); } });
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href]');
-    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || a.target || !/\.html/.test(a.getAttribute('href'))) return;
+    // only for a link to another page of this site: not a new tab, not another website, not a jump to a place further down this same page
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || a.hasAttribute('download') || (a.hash && a.pathname === location.pathname && a.search === location.search)) return;
     e.preventDefault();
     gate.classList.remove('open');
     gsap.killTweensOf([g1, g2]);
