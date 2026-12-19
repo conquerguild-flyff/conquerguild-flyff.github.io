@@ -161,6 +161,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE } = (() => {
   };
 
   /* ───────── guilds ───────── */
+  const urls = (p) => ({ ...p, bigUrl: PICS + p.big, smallUrl: PICS + p.small }); // a photo on a wall: the photo and its small copy
   const GUILD = {
     HOME, HUGOT, get: find,
     list: () => snap.guilds.filter((g) => g.status === 'approved'),
@@ -177,13 +178,12 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE } = (() => {
     ask: (gid) => change('guild_ask', { p_gid: gid }),
     save: async (gid, d) => { let logo = ''; if (d.logo) { const up = await upload('logo', d.logo); if (up.bad) return up.bad; logo = up.url; } return change('guild_save', { p_gid: gid, p_leader: d.leader, p_about: d.about, p_logo: logo }); },
     look: async (gid, d) => { let banner = d.banner || ''; if (banner && typeof banner !== 'string') { const up = await upload('banner', banner); if (up.bad) return up.bad; banner = up.url; } return change('guild_look', { p_gid: gid, p_color: d.color || '', p_banner: banner }); },
-    put: async (gid, kind, d) => { // a member, a post, or a photo (d.src is the picture file)
-      if (kind !== 'photos') return change('guild_put', { p_gid: gid, p_kind: kind, p_item: d });
-      const g = find(gid); if (g && g.photos.length >= 8) return 'There is room for 8 here. Remove one first.';
-      const up = await upload('', d.src); if (up.bad) return up.bad;
-      const bad = await change('guild_put', { p_gid: gid, p_kind: kind, p_item: { src: up.url } }); if (bad && bad !== OFF) unload(up.url); return bad;
-    },
-    drop: async (gid, kind, iid) => { const g = find(gid), old = kind === 'photos' && g ? (g.photos.find((x) => x.id === iid) || {}).src : ''; const bad = await change('guild_drop', { p_gid: gid, p_kind: kind, p_iid: iid }); if (!bad && old) unload(old); return bad; },
+    put: (gid, kind, d) => change('guild_put', { p_gid: gid, p_kind: kind, p_item: d }),     // a news post
+    drop: (gid, kind, iid) => change('guild_drop', { p_gid: gid, p_kind: kind, p_iid: iid }),
+    // its Photos tab (part 3, 19 December 2026): a photo wall like our Gallery page. Its accepted members, its leader and the officers its
+    // leader named add photos (GALLERY.add with its id); only its leader and those officers remove them (GALLERY.drop)
+    photos: (gid) => { const g = find(gid); return ((g && g.photos) || []).filter((p) => p.big && p.small).map(urls); },
+    shares: (gid) => { const g = find(gid), c = ME.card(); return !!g && g.status === 'approved' && g.full === 'yes' && (!!g.helps || (!!c && c.team === gid && c.status === 'accepted')); },
     apply: (gid, d) => change('guild_apply', { p_gid: gid, p_item: d }),
     // applications to a guild: its leader and the officers its leader named answer them (the server sends them to those people only)
     take: (gid, iid, ok) => change('guild_take', { p_gid: gid, p_iid: iid, p_ok: !!ok }),       // accepted: onto that guild's Members tab
@@ -252,21 +252,23 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE } = (() => {
   };
 
   /* ───────── chat: everyone reads, approved guilds write, our staff can delete ───────── */
-  /* ───────── the Gallery page: our accepted members and our staff add photos, only our leader and officers remove them ───────── */
+  /* ───────── photo walls: the Gallery page (our accepted members and our staff add photos, only our leader and officers remove them)
+     and each guild's Photos tab (the same with that guild's own members, leader and officers) ───────── */
   const pathOf = (url) => url.slice(PICS.length).split('?')[0];
   const GALLERY = {
-    list: () => snap.gallery.map((p) => ({ ...p, bigUrl: PICS + p.big, smallUrl: PICS + p.small })),
-    // big and small: the photo and a small copy for the wall, both already made small enough to keep. Answers '' or a sentence
-    add: async (big, small, w, h) => {
+    list: () => snap.gallery.map(urls),
+    // big and small: the photo and a small copy for the wall, both already made small enough to keep. team: another guild's id for its
+    // Photos tab (none: our Gallery page). Answers '' or a sentence
+    add: async (big, small, w, h, team) => {
       const nm = () => 'g-' + [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
       const full = (r) => (r.bad === OFF || r.bad === SIGN ? r.bad : 'That photo could not be saved. If you have shared a lot of photos already, ask an officer to remove an old one first.');
       const a = await upload(nm(), big); if (a.bad) return full(a);
       const b = await upload(nm(), small); if (b.bad) { unload(a.url); return full(b); }
-      const bad = await change('gallery_add', { p_big: pathOf(a.url), p_small: pathOf(b.url), p_w: w, p_h: h });
+      const bad = await change('gallery_add', { p_big: pathOf(a.url), p_small: pathOf(b.url), p_w: w, p_h: h, ...(team && team !== 'conquer' ? { p_team: team } : {}) });
       if (bad) { unload(a.url); unload(b.url); } return bad;
     },
     // takes it off the page, then its two files out of the storage (the server lets our staff delete them once it is off the page)
-    drop: async (id) => { const p = snap.gallery.find((x) => x.id === id); const bad = await change('gallery_drop', { p_id: id }); if (!bad && p) { unload(PICS + p.big); unload(PICS + p.small); } return bad; },
+    drop: async (id) => { const p = [...snap.gallery, ...snap.guilds.flatMap((g) => g.photos || [])].find((x) => x.id === id && x.big); const bad = await change('gallery_drop', { p_id: id }); if (!bad && p) { unload(PICS + p.big); unload(PICS + p.small); } return bad; },
   };
 
   /* ───────── notifications: what happened that this person should hear about (the database makes them, db/schema.sql section 5) ───────── */

@@ -531,8 +531,8 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
 .lnk .err:empty { display: none; }
 
 /* a guild's Members tab: the same parts as CONQUER's Members page, which bring their own side padding (19 December 2026) */
-.gbody > .groster { margin: 0 calc(-1 * var(--pad)) calc(-130 * var(--u)); }
-.groster .intro { padding-top: 0; }
+.gbody > .groster, .gbody > .gwall { margin: 0 calc(-1 * var(--pad)) calc(-130 * var(--u)); }   /* its Photos tab too: the same wall as the Gallery page (part 3) */
+.groster .intro, .gwall .intro { padding-top: 0; }
 .groster .roster > .none { padding: 6px 0 60px; }
 .groster .mine .f.line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 96px; margin: 0; }
 .groster .mine .f.line > .cta { grid-column: 1 / -1; justify-self: start; }
@@ -542,7 +542,7 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
 .pop .kick .acts .cta { margin-top: 0; }
 .pop .kick .err { display: block; margin-top: 10px; }
 @media (max-width: 767px) {
-  .gbody > .groster { margin-bottom: -90px; }
+  .gbody > .groster, .gbody > .gwall { margin-bottom: -90px; }
   .groster .mine .f.line { grid-template-columns: minmax(0, 1fr) 96px; }
   .groster .mine .f.line > :first-child { grid-column: 1 / -1; }
 }

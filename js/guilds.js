@@ -108,7 +108,74 @@ window.UI = (() => {
   // and only when nothing else is open and nobody is typing
   const free = () => !$('.veil.on') && !$('.sheet.on') && !!$('.gate.open') && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
   const bulletin = (v) => { popOpen(v); const box = $('.pop', v); box.tabIndex = -1; box.focus({ preventScroll: true }); gsap.from($$('.bout > *, .more > *', v), { y: 36, opacity: 0, duration: 0.7, ease: 'expo.out', stagger: 0.07, delay: 0.15, clearProps: 'transform,opacity' }); };
-  return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin };
+  // A photo wall with its pop-up: CONQUER's Gallery page and the Photos tab of every other guild (part 3, 19 December 2026). Whoever may
+  // add photos gets the Add photos button; only the leader and officers get Remove in the pop-up. o: { root (holds .share with its file
+  // input, .gsaid, .wall and .wallnone), pop (#light), list(), can(), boss(), add(big, small, w, h), drop(id), none(can), back (where the
+  // page scrolls to after adding: 0 is the top) }. Answers draw(), to call whenever the site data may have changed. The pop-up's own
+  // buttons are wired once and work for the newest wall (a guild page rebuilds its tab when the guild changes).
+  const wall = (o) => {
+    const { root, pop } = o, img = $('img', pop), cap = $('.ctl span', pop), rm = $('.rm', pop);
+    const wl = $('.wall', root), none = $('.wallnone', root), share = $('.share', root), input = $('input[type=file]', share), said = $('.gsaid', root);
+    let list = [], i = 0, sig = '', first = true, tell = 0;
+    const say = (t, bad, stay) => { clearTimeout(tell); said.hidden = !t; said.textContent = t; said.classList.toggle('bad', !!bad); if (t && !bad && !stay) tell = setTimeout(() => { said.hidden = true; }, 6000); };
+    const sure = (on) => { $('[data-rm]', rm).hidden = on; $('[data-sure]', rm).hidden = !on; $('[data-keep]', rm).hidden = !on; };
+    const by = (p) => p.by || 'a member';
+    const show = (k) => {
+      if (!list.length) return popClose(pop);
+      i = (k + list.length) % list.length; const p = list[i];
+      img.src = p.bigUrl; img.alt = `Photo shared by ${by(p)}`; cap.textContent = `Shared by ${by(p)}, ${i + 1} of ${list.length}`;
+      rm.hidden = !o.boss(); sure(false); img.style.animation = 'none'; void img.offsetWidth; img.style.animation = '';
+      return undefined;
+    };
+    const me = {
+      go: (d) => show(i + d), sure,
+      remove: (b) => busy(b, async () => {
+        const p = list[i]; if (!p) return; const bad = await o.drop(p.id);
+        if (bad) { sure(false); cap.textContent = bad; return; }
+        say('Photo removed.'); if (pop.classList.contains('on') && pop._wall === me && list[i] && list[i].id === p.id) popClose(pop);
+      }),
+    };
+    if (!pop._wall) { // once for the page
+      $('[data-prev]', pop).addEventListener('click', () => pop._wall.go(-1)); $('[data-next]', pop).addEventListener('click', () => pop._wall.go(1));
+      window.addEventListener('keydown', (e) => { if (!pop.classList.contains('on')) return; if (e.key === 'ArrowLeft') pop._wall.go(-1); if (e.key === 'ArrowRight') pop._wall.go(1); });
+      $('[data-rm]', rm).addEventListener('click', () => { pop._wall.sure(true); $('[data-keep]', rm).focus(); });
+      $('[data-keep]', rm).addEventListener('click', () => { pop._wall.sure(false); $('[data-rm]', rm).focus(); });
+      $('[data-sure]', rm).addEventListener('click', (e) => pop._wall.remove(e.currentTarget));
+    }
+    pop._wall = me;
+    const draw = () => {
+      if (!root.isConnected) return;
+      const can = o.can(), now = o.list(), s2 = JSON.stringify([now.map((p) => [p.id, p.by]), can, o.boss()]);
+      share.hidden = !can;
+      if (s2 === sig) return; sig = s2;
+      const open = pop.classList.contains('on') && pop._wall === me && list[i] ? list[i].id : null; list = now;
+      wl.innerHTML = list.map((p, k) => `<button type="button" data-k="${k}" aria-label="Open the photo shared by ${esc(by(p))}"><img src="${esc(p.smallUrl)}"${p.w && p.h ? ` width="${p.w}" height="${p.h}"` : ''} alt="Photo shared by ${esc(by(p))}" loading="lazy"></button>`).join('');
+      none.hidden = !!list.length; wl.classList.add('on');
+      none.innerHTML = o.none(can);
+      if (open) { const k = list.findIndex((p) => p.id === open); if (k < 0) popClose(pop); else show(k); } // someone removed it, or the list moved
+      if (first && list.length) { first = false; gsap.from($$('button', wl), { y: 60, opacity: 0, duration: 0.9, ease: 'expo.out', stagger: 0.04, delay: 0.3, clearProps: 'transform,opacity' }); }
+      ScrollTrigger.refresh();
+    };
+    wl.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) { pop._wall = me; show(+b.dataset.k); popOpen(pop); } });
+    // a picture from a phone or the game can be very big: each one is made smaller here first, a photo and a small copy for the wall
+    const size = (file) => new Promise((ok) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { ok([im.naturalWidth, im.naturalHeight]); URL.revokeObjectURL(u); }; im.onerror = () => { ok([0, 0]); URL.revokeObjectURL(u); }; im.src = u; });
+    input.addEventListener('change', async () => {
+      const files = [...input.files]; if (!files.length) return; input.disabled = true; share.classList.add('wait');
+      let bad = '', good = 0, at = 0;
+      for (const f of files) {
+        at++; say(files.length === 1 ? 'Saving your photo...' : `Saving photo ${at} of ${files.length}...`, false, true);
+        let made; try { const [w, h] = await size(f), k = Math.min(1, 1600 / Math.max(w, h, 1)); made = [await shrink(f, 1600, false), await shrink(f, 640, false), Math.round(w * k), Math.round(h * k)]; } catch (e) { bad = e.message; continue; } // a file this browser can not open: the others still go
+        let no; try { no = await o.add(...made); } catch (e) { no = e.message; }
+        if (no) { bad = no; break; } // the site said no (full, too fast, no connection): it would say the same to the rest
+        good++;
+      }
+      input.disabled = false; share.classList.remove('wait'); input.value = '';
+      say(bad ? (good ? `${good} of ${files.length} saved. ${bad}` : bad) : good === 1 ? 'Photo added.' : `${good} photos added.`, !!bad);
+      if (good) lenis.scrollTo(o.back || 0, { duration: 0.6, offset: o.back ? -110 : 0 });
+    });
+    draw(); return draw;
+  };
+  return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, wall };
 })();
 
 STORE.ready.then(function () {
@@ -314,12 +381,12 @@ STORE.ready.then(function () {
     // the logo in the middle of the menu bar is this guild's own here, and leads to its page; CONQUER's comes back when there is no guild to show
     const mk = $('.nav .mark'), was = mk && [mk.innerHTML, mk.getAttribute('href'), mk.getAttribute('aria-label')];
     const mark = (g) => { if (!mk) return; if (g) { mk.innerHTML = crest(g); mk.style.cssText = tint(g); mk.setAttribute('href', `guild?g=${gid}`); mk.setAttribute('aria-label', `${g.name}, guild page`); } else if (mk.style.cssText) { mk.innerHTML = was[0]; mk.style.cssText = ''; mk.setAttribute('href', was[1]); mk.setAttribute('aria-label', was[2]); } mk.classList.remove('gwait'); };
-    const WHAT = { members: ['Members', 'A card for everyone in the guild, with class, level and their own character picture.'], news: ['News', 'Posts from the guild leader, newest first.'], photos: ['Photos', 'A gallery for up to eight screenshots.'], apply: ['Apply', 'A form for new members. The leader of this guild and the officers they name answer each one.'], look: ['Own look', 'Your own colour and banner picture.'] };
+    const WHAT = { members: ['Members', 'A card for everyone in the guild, with class, level and their own character picture.'], news: ['News', 'Posts from the guild leader, newest first.'], photos: ['Photos', 'A photo wall the members add to. Only the leader and officers remove photos.'], apply: ['Apply', 'A form for new members. The leader of this guild and the officers they name answer each one.'], look: ['Own look', 'Your own colour and banner picture.'] };
     const say = (t, bad) => { msg.hidden = !t; msg.textContent = t; msg.classList.toggle('bad', !!bad); if (t) gsap.fromTo(msg, { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: 'expo.out' }); };
     const did = (bad, good = '') => { say(bad || good, bad); return !bad; };
     const seen = () => { const g = GUILD.get(gid); return g && (g.status === 'approved' || (g.status === 'waiting' && (g.mine || ME.boss()))) ? g : null; };
     const myRow = () => { const p = ME.player(); return p ? { ...p, team: 'conquer' } : ME.card(); };
-    let sig = '', newLogo = null;
+    let sig = '', newLogo = null, pics = null; // pics: the Photos tab's wall, to draw again when the data changes
 
     const top = (g) => {
       mark(g);
@@ -392,8 +459,9 @@ STORE.ready.then(function () {
         list: (g, own) => (g.posts.length ? `<div class="posts">${g.posts.map((p) => `<article class="post"><time>${WAR.date(p.at, { month: 'long', day: 'numeric', year: 'numeric' })}</time><h3 class="tall">${esc(p.title)}</h3><p>${esc(p.text)}</p>${own ? `<button class="textlink" type="button" data-drop="posts" data-id="${p.id}">Remove this post</button>` : ''}</article>`).join('')}</div>` : `<p class="none">${own ? 'Write your first post above.' : 'No news yet.'}</p>`),
       },
       photos: {
-        build: (g, own) => `${own ? '<form class="f line" novalidate><div><label class="q" for="h1">Add screenshots</label><input id="h1" type="file" accept="image/*" multiple></div></form>' : ''}<div data-fill="list"></div>`,
-        list: (g, own) => (g.photos.length ? `<div class="pho">${g.photos.map((p) => `<figure><button type="button" data-big aria-label="Open picture"><img src="${esc(p.src)}" alt="${esc(p.alt || `Screenshot from ${g.name}`)}" loading="lazy"></button>${own ? `<button class="x" type="button" data-drop="photos" data-id="${p.id}" aria-label="Remove this picture">&times;</button>` : ''}</figure>`).join('')}</div>` : `<p class="none">${own ? 'Add your first screenshot above.' : 'No photos yet.'}</p>`),
+        // the same wall as CONQUER's Gallery page (UI.wall, wired in wire()): its members, its leader and its officers add photos, only its
+        // leader and the officers its leader named remove them
+        build: (g) => `<div class="gwall"><div class="intro"><p>Photos from the members of ${esc(g.name)}: guild wars, boss fights and good times. Tap a photo to open it.</p><div class="share" hidden><input id="gp" class="vh" type="file" accept="image/*" multiple><label class="cta" for="gp">Add photos</label></div></div><p class="said gsaid" role="status" hidden></p><section class="wall" aria-label="Photos"></section><p class="wallnone" hidden></p></div>`,
       },
       apply: {
         // applying to another guild starts with a Discord sign-in, like applying to CONQUER: its leader answers on Discord, and the name comes from the sign-in
@@ -419,6 +487,7 @@ STORE.ready.then(function () {
         wire(); document.dispatchEvent(new Event('gbuilt'));
       }
       [...$$('[data-fill]', head), ...$$('[data-fill]', box)].forEach((el) => put(el, VIEW[tab][el.dataset.fill](g, own)));
+      if (pics) pics();
       if (isFront(g)) { // the parts that are not in the page body: the war in the opening picture, the news pop-up, who shows under Leader and officers
         const cr = $('.crew', box); if (cr) cr.hidden = !own && !GUILD.team(gid).some((m) => m.role);
         const nb = $('[data-news]', head); if (nb) nb.hidden = !hasNews(g);
@@ -429,10 +498,11 @@ STORE.ready.then(function () {
       ScrollTrigger.refresh();
     };
     const wire = () => {
-      const e4 = $('#e4'), e5 = $('#e5'), h1 = $('#h1'); newLogo = null;
+      const e4 = $('#e4'), e5 = $('#e5'), gw = $('.gwall', box); newLogo = null;
       if (e4) chooser(e4, $('[data-err]'), 320, true, (file) => { newLogo = file; });
       if (e5) chooser(e5, $('[data-err2]'), 1400, false, async (file) => { e5.disabled = true; say('Saving your banner...'); did(await GUILD.look(gid, { banner: file }), 'Banner changed.'); e5.disabled = false; e5.value = ''; });
-      if (h1) h1.addEventListener('change', async () => { const files = [...h1.files]; let bad = '', good = 0; if (!files.length) return; h1.disabled = true; say(files.length === 1 ? 'Saving your picture...' : 'Saving your pictures...'); for (const f of files) { try { bad = await GUILD.put(gid, 'photos', { src: await shrink(f, 1000, false) }); } catch (e) { bad = e.message; } if (bad) break; good++; } h1.disabled = false; h1.value = ''; did(bad, good === 1 ? 'Picture added.' : `${good} pictures added.`); });
+      pics = gw ? UI.wall({ root: gw, pop: $('#light'), list: () => GUILD.photos(gid), can: () => GUILD.shares(gid), boss: () => !!(GUILD.get(gid) || {}).helps, add: (...a) => GALLERY.add(...a, gid), drop: GALLERY.drop, back: gw,
+        none: (can) => { const g = GUILD.get(gid); return can ? 'No photos yet. Share the first one with <b>Add photos</b>.' : `No photos yet. The members of ${esc(g ? g.name : 'this guild')} will share them here.`; } }) : null;
     };
     box.addEventListener('submit', (e) => {
       e.preventDefault(); const k = e.target.dataset.form, v = (id) => $('#' + id).value.trim(), lv = (id) => Math.min(190, Math.max(1, Math.round(+v(id)) || 1)), clear = (...ids) => ids.forEach((id) => { const el = $('#' + id); if (el) el.value = ''; });
@@ -447,7 +517,6 @@ STORE.ready.then(function () {
     });
     box.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-      if ('big' in d) { const im = $('img', b), v = $('#shot'); $('img', v).src = im.src; $('img', v).alt = im.alt; popOpen(v); return; }
       if (!('unlock' in d) && !d.drop && !d.color && !d.banner && !d.warA && !d.take && !d.unoff) return;
       busy(b, async () => {
         if ('unlock' in d) did(await GUILD.ask(gid), "Asked. CONQUER's leader sees it on the leader page.");
