@@ -182,6 +182,9 @@ STORE.ready.then(function () {
     const gid = q.get('g') || '', TABS = [['', 'Home'], ['members', 'Members'], ['news', 'News'], ['photos', 'Photos'], ['apply', 'Apply']], tab = TABS.some(([t]) => t === q.get('tab')) ? q.get('tab') : '';
     if (gid === 'conquer') { location.replace('./'); return; }
     const head = $('.ghead'), nav = $('.gtabs'), box = $('.gbody'), msg = $('.gsay');
+    // the logo in the middle of the menu bar is this guild's own here, and leads to its page; CONQUER's comes back when there is no guild to show
+    const mk = $('.nav .mark'), was = mk && [mk.innerHTML, mk.getAttribute('href'), mk.getAttribute('aria-label')];
+    const mark = (g) => { if (!mk) return; if (g) { mk.innerHTML = crest(g); mk.style.cssText = tint(g); mk.setAttribute('href', `guild?g=${gid}`); mk.setAttribute('aria-label', `${g.name}, guild page`); } else if (mk.style.cssText) { mk.innerHTML = was[0]; mk.style.cssText = ''; mk.setAttribute('href', was[1]); mk.setAttribute('aria-label', was[2]); } mk.classList.remove('gwait'); };
     const WHAT = { members: ['Members', 'A list of everyone in the guild, with class and level.'], news: ['News', 'Posts from the guild leader, newest first.'], photos: ['Photos', 'A gallery for up to eight screenshots.'], apply: ['Apply', 'A form for new members. The leader of this guild and the officers they name answer each one.'], look: ['Own look', 'Your own colour and banner picture.'] };
     const say = (t, bad) => { msg.hidden = !t; msg.textContent = t; msg.classList.toggle('bad', !!bad); if (t) gsap.fromTo(msg, { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: 'expo.out' }); };
     const did = (bad, good = '') => { say(bad || good, bad); return !bad; };
@@ -189,6 +192,7 @@ STORE.ready.then(function () {
     let sig = '', newLogo = null;
 
     const top = (g) => {
+      mark(g);
       const s = scene(g.full === 'yes' ? g.banner : ''); head.style.cssText = tint(g) + `;--n:${Math.max(6, g.name.length)}`;
       head.innerHTML = `<img class="bg" src="${esc(s.src)}"${s.set ? ` srcset="${s.set}" sizes="100vw"` : ''} alt=""><div class="shade"></div><div class="id">${crest(g)}<h1 class="tall slice" aria-label="${esc(g.name)}"><span class="up" aria-hidden="true">${esc(g.name)}</span><span class="lo" aria-hidden="true">${esc(g.name)}</span><i class="edge" aria-hidden="true"></i></h1></div>`;
       cutTitle($('.slice', head)); document.title = `${g.name}${tab ? ', ' + WHAT[tab][0].toLowerCase() : ''} | CONQUER`;
@@ -231,7 +235,7 @@ STORE.ready.then(function () {
     const draw = () => {
       const g = seen(), own = !!g && g.mine;
       if (!g) {
-        const no = GUILD.get(gid); head.hidden = nav.hidden = true; sig = 'gone';
+        const no = GUILD.get(gid); head.hidden = nav.hidden = true; sig = 'gone'; mark(null);
         box.innerHTML = no && no.mine && no.status === 'declined' ? `<div class="locked"><div><h2 class="tall">Not approved</h2><p>CONQUER's leader did not approve ${esc(no.name)}. If a detail was wrong, you can add your guild again.</p><a class="cta" href="add-guild">Add your guild again</a></div></div>` : '<div class="locked"><div><h2 class="tall">No guild here</h2><p>This guild is not on the site, or it is still waiting for approval.</p><a class="cta" href="guilds">See all guilds</a></div></div>'; return;
       }
       const now = JSON.stringify([own, !!g.helps, g.status, g.full, g.name, g.logo, g.color, g.banner, g.leader, g.discord, g.about, !!ME.user()]);

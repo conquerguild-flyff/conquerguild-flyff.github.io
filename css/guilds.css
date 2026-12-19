@@ -505,3 +505,17 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
 .bigcount .res h2 { white-space: nowrap; font-size: min(clamp(76px, calc(220 * var(--u)), 270px), calc(100cqw / (var(--n) * 0.47))); }
 .bigcount .say .last, .bout .last { display: block; margin-top: 12px; font-weight: 500; }
 .bout .last { color: #ddd3ee; font-size: 15px; }
+
+/* a guild's own page: its logo takes CONQUER's place in the menu bar (guilds.js) */
+.mark.gwait > * { opacity: 0; animation: gshow 0s 5s forwards; }   /* hidden until the page knows the guild; shown anyway if no answer comes */
+@keyframes gshow { to { opacity: 1; } }
+@keyframes gin { from { opacity: 0; transform: scale(0.8); } }
+.mark img.cr { max-width: 140px; object-fit: contain; border-radius: 14px; box-shadow: 0 0 0 2px var(--gc), 0 12px 28px rgba(7, 4, 12, 0.55); animation: gin 0.45s var(--ease) both; }
+.nav.solid .mark img.cr { border-radius: 10px; }
+.mark .cr.sh { --cs: 96px; margin-top: -8px; animation: gin 0.45s var(--ease) both; }
+.nav.solid .mark .cr.sh { --cs: 64px; margin-top: -10px; }
+@media (max-width: 767px) {
+  .mark .cr.sh { --cs: 78px; margin-top: -6px; }
+  .nav.solid .mark .cr.sh { --cs: 54px; margin-top: -6px; }
+  .mark img.cr { max-width: 110px; }
+}
