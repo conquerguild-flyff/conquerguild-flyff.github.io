@@ -73,82 +73,115 @@ STORE.ready.then(function () {
     }
   }
 
-  /* ───────── members ───────── */
-  if (page === 'members') {
-    const line = (j) => (jobs[j].tier === 3 ? jobs[j].from : j); // a Templar counts under Knight
-    const bar = $('.filter'), set = $('.filter .set'), list = $('.roster'), find = $('.filter input'); let cls = '';
-    let shown = [], drawn = ''; const TINT = ['deep', 'violet', 'orchid'];
+  /* ───────── members: CONQUER's Members page, and the Members tab of every other guild's page (the same parts, since 19 December 2026) ───────── */
+  // o: root (where the parts are), gid ('' for CONQUER), who() (the guild's name), list() (its member cards, ranked), me() (the visitor's own card in it),
+  // helps() (its leader or an officer: answers applications, takes members off), lead() (its leader), waiting() / waitTo (applications waiting for them)
+  const line = (j) => (jobs[j].tier === 3 ? jobs[j].from : j); // a Templar counts under Knight
+  const TINT = ['deep', 'violet', 'orchid']; let unmount = null;
+  const roster = (o) => {
+    if (unmount) unmount(); const ac = new AbortController(), L = { signal: ac.signal }; unmount = () => ac.abort(); // a guild page builds its tab again when the guild changes: the old listeners go with it
+    const R = o.root, bar = $('.filter', R), set = $('.filter .set', R), list = $('.roster', R), find = $('.filter input', R), pop = $('#mate'); if (!bar || !list || !pop) return;
+    let cls = '', shown = [], drawn = '';
+    const joinTo = (c) => (o.gid ? `apply?g=${o.gid}${c ? `&amp;class=${c.id}` : ''}` : c ? `apply?class=${c.id}` : 'apply'); // the Apply page, with this guild and that class picked
     set.innerHTML = '<button type="button" data-c="" class="on">Everyone</button>' + classes.map((c) => `<button type="button" data-c="${c.id}" title="${c.name} and ${c.nextName}">${icon(c.id)}${c.name}</button>`).join('');
     const draw = (still) => {
-      const all = TEAM.list(), q = find.value.trim().toLowerCase(); bar.hidden = !all.length;
+      const all = o.list(), q = find.value.trim().toLowerCase(); bar.hidden = !all.length;
       const got = shown = all.filter((m) => (!cls || line(m.job) === cls) && (!q || [m.name, jobName(m), m.rank].join(' ').toLowerCase().includes(q)));
-      const html = !all.length ? '<div class="none"><p>Nobody is on the list yet. Members show up here as soon as our leader accepts them.</p><a class="cta" href="apply">Apply to CONQUER</a></div>'
+      const html = !all.length ? (o.gid ? `<div class="none"><p>Nobody is on the list yet. Players show up here once the leader of ${esc(o.who())} or one of their officers accepts them.</p>${o.helps() ? '' : `<a class="cta" href="${joinTo()}">Apply to ${esc(o.who())}</a>`}</div>` : '<div class="none"><p>Nobody is on the list yet. Members show up here as soon as our leader accepts them.</p><a class="cta" href="apply">Apply to CONQUER</a></div>')
         : got.length ? got.map((m, i) => `<button type="button" class="mate" data-m="${m.id}" data-col="${TINT[i % 3]}"><div class="panel ${TINT[i % 3]}">${face(m)}<span class="rank">${m.rank}</span></div><h2 class="tall" style="--n:${fitN(m)}">${esc(m.name)} <span>${m.level}</span></h2><p>${jobName(m)}</p></button>`).join('') : '<p class="none">No member matches that. Clear the search or pick another class.</p>';
       if (still && html === drawn) return; drawn = html; list.innerHTML = html;
       fitNames();
-      if (!still && got.length) gsap.fromTo('.mate', { y: 46, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'expo.out', stagger: 0.035, clearProps: 'transform,opacity' });
+      if (!still && got.length) gsap.fromTo($$('.mate', list), { y: 46, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'expo.out', stagger: 0.035, clearProps: 'transform,opacity' });
       ScrollTrigger.refresh();
     };
-    set.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; cls = b.dataset.c; $$('button', set).forEach((x) => x.classList.toggle('on', x === b)); draw(); });
-    find.addEventListener('input', () => draw());
-    const pop = $('#mate'); let open = null; // open: the card on show, drawn again when the server sends newer details (a member can change their name, level and class)
-    const sigOf = (m) => [m.id, m.name, m.level, m.job, m.rank, m.photo, m.mine].join();
+    set.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; cls = b.dataset.c; $$('button', set).forEach((x) => x.classList.toggle('on', x === b)); draw(); }, L);
+    find.addEventListener('input', () => draw(), L);
+    // another guild's leader and officers take a member off the list: officers only plain members, and nobody the leader
+    const kick = (m) => !!o.gid && o.helps() && !m.mine && m.role !== 'leader' && (o.lead() || m.role !== 'officer');
+    let open = null; // open: the card on show, drawn again when the server sends newer details (a member can change their name, level and class)
+    const sigOf = (m) => [m.id, m.name, m.level, m.job, m.rank, m.photo, m.mine, kick(m)].join();
     const paint = (m, col) => {
       open = { id: m.id, col, sig: sigOf(m) };
       const c = byId[line(m.job)]; // a first-job player has no class page yet
-      $('.pop', pop).innerHTML = `<div class="panel ${col}">${face(m, false)}</div><div class="info"><button class="x" type="button" aria-label="Close">&times;</button><h2 class="tall" style="--n:${Math.max(7, m.name.length)}">${esc(m.name)}</h2><dl><div><dt>Rank</dt><dd>${m.rank}</dd></div><div><dt>Class</dt><dd>${jobName(m)}</dd></div><div><dt>Level</dt><dd>${m.level}</dd></div>${c ? `<div><dt>Role</dt><dd>${c.role}</dd></div><div><dt>Weapon</dt><dd>${c.weapon}</dd></div>` : ''}</dl>${m.mine ? '<div class="acts"><button class="cta" type="button" data-mine>Change my picture</button><a class="cta bone" href="apply?details">Change my details</a></div>' : c ? `<a class="cta" href="apply?class=${c.id}">Join as ${an(c.name)}</a>` : '<a class="cta" href="apply">Apply to CONQUER</a>'}</div>`;
+      const acts = m.mine ? '<div class="acts"><button class="cta" type="button" data-mine>Change my picture</button><a class="cta bone" href="apply?details">Change my details</a></div>'
+        : kick(m) ? `<div class="kick" data-acts><button class="cta bone" type="button" data-kick>Take ${esc(m.name)} off the list</button></div>`
+        : o.gid && o.helps() ? '' : c ? `<a class="cta" href="${joinTo(c)}">Join as ${an(c.name)}</a>` : `<a class="cta" href="${joinTo()}">Apply to ${esc(o.who())}</a>`;
+      $('.pop', pop).innerHTML = `<div class="panel ${col}">${face(m, false)}</div><div class="info"><button class="x" type="button" aria-label="Close">&times;</button><h2 class="tall" style="--n:${Math.max(7, m.name.length)}">${esc(m.name)}</h2><dl><div><dt>Rank</dt><dd>${m.rank}</dd></div><div><dt>Class</dt><dd>${jobName(m)}</dd></div><div><dt>Level</dt><dd>${m.level}</dd></div>${c ? `<div><dt>Role</dt><dd>${c.role}</dd></div><div><dt>Weapon</dt><dd>${c.weapon}</dd></div>` : ''}</dl>${acts}</div>`;
     };
     const card = (m, col) => { paint(m, col); popOpen(pop); };
-    list.addEventListener('click', (e) => { const b = e.target.closest('.mate'), m = b && shown.find((x) => x.id === b.dataset.m); if (m) card(m, b.dataset.col); });
-    pop.addEventListener('click', (e) => { if (!e.target.closest('[data-mine]')) return; popClose(pop); lenis.scrollTo('.mine', { offset: -100 }); });
+    list.addEventListener('click', (e) => { const b = e.target.closest('.mate'), m = b && shown.find((x) => x.id === b.dataset.m); if (m) card(m, b.dataset.col); }, L);
+    pop.addEventListener('click', (e) => {
+      if (e.target.closest('[data-mine]')) { popClose(pop); lenis.scrollTo($('.mine', R), { offset: -100 }); return; }
+      const m = open && o.list().find((x) => x.id === open.id), box = $('[data-acts]', pop); if (!m || !box) return;
+      if (e.target.closest('[data-kick]')) { box.innerHTML = `<p class="sure">Take ${esc(m.name)} off the list of ${esc(o.who())}? Their card goes away. They can apply again later.</p><div class="acts"><button class="cta" type="button" data-sure>Yes, take them off</button><button class="cta quiet" type="button" data-back>Cancel</button></div><span class="err" role="alert"></span>`; $('[data-back]', box).focus({ preventScroll: true }); }
+      if (e.target.closest('[data-back]')) { paint(m, open.col); const k = $('[data-kick]', pop); k && k.focus({ preventScroll: true }); }
+      const sure = e.target.closest('[data-sure]');
+      if (sure) busy(sure, async () => { const bad = await GUILD.take(o.gid, m.id, false); if (bad) { const er = $('.err', box); if (er) er.textContent = bad; return; } popClose(pop); UI.toast(`${m.name} is off the list. Tell them on Discord.`); });
+    }, L);
     draw(); document.addEventListener('store', () => {
-      draw(true); const m = open && pop.classList.contains('on') && TEAM.list().find((x) => x.id === open.id); if (!m || sigOf(m) === open.sig) return;
+      draw(true); if (!open || !pop.classList.contains('on')) return; const m = o.list().find((x) => x.id === open.id);
+      if (!m) { popClose(pop); return; } if (sigOf(m) === open.sig || $('.sure', pop)) return; // someone took them off; or wait while a leader is deciding
       const inside = pop.contains(document.activeElement); paint(m, open.col); if (inside) { const x = $('.x', pop); x && x.focus({ preventScroll: true }); } // the open card follows what the server says now
-    });
-    // our leader and officers: the new players waiting for them on the leader page
-    const wnote = $('.waitnote'), wp = $('[data-w="players"]', wnote);
+    }, L);
+    // the leader and officers: the new players waiting for them (ours on the leader page, another guild's on its Apply tab)
+    const wnote = $('.waitnote', R), wp = wnote && $('[data-w="players"]', wnote);
     const waiting = () => {
       if (!wnote || !wp) return; // a members page cached from before this version: leave it as it is
-      const n = ME.boss() ? TEAM.waiting().length : 0;
+      const n = o.waiting();
       wnote.hidden = !n; wp.hidden = !n;
       if (n) wp.textContent = `${n} ${n === 1 ? 'player' : 'players'} waiting for approval`;
     };
-    waiting(); document.addEventListener('store', waiting);
-    if (params.get('m')) setTimeout(() => { const from = TEAM.list().find((m) => m.id === params.get('m')); if (from) card(from, 'violet'); }, 900); // came from the front page: looked up as it opens, so it shows what the server said last
+    waiting(); document.addEventListener('store', waiting, L);
+    if (params.get('m')) setTimeout(() => { const from = o.list().find((m) => m.id === params.get('m')); if (from && !ac.signal.aborted) card(from, 'violet'); }, 900); // came from the front page or "See my card": looked up as it opens, so it shows what the server said last
 
-    /* your own picture: choose it, drag and zoom it inside the card, save */
-    const mine = $('.mine'), W = 720, HH = 864; let sig = '', cut = null;
+    /* your own card: choose a picture, drag and zoom it inside the card, save. Another guild's leader and officers first put themselves on the list */
+    const mine = $('.mine', R), W = 720, HH = 864; let sig = '', cut = null;
+    const self = () => { if (!o.gid || !o.helps() || o.me()) return false; const p = ME.player() || ME.card(); return !(p && p.status === 'accepted'); }; // not when they are in another guild: one player, one guild
     const own = () => {
-      const p = ME.player(), now = p ? [p.id, p.status, p.photo, p.name].join() : ''; if (now === sig) return; sig = now; cut = null; mine.hidden = !p; if (!p) return;
+      const p = o.me(), me = self(), now = p ? [p.id, p.status, p.photo, p.name].join() : me ? 'self:' + o.who() + o.lead() : ''; if (now === sig) return; sig = now; cut = null; mine.hidden = !p && !me;
+      if (me) { mine.innerHTML = `<div class="mtxt"><h2 class="tall">Put yourself on the list</h2><p>${o.lead() ? `You lead ${esc(o.who())}` : `You are an officer of ${esc(o.who())}`}, so your card goes on the list straight away. Then you can put your own character picture on it.</p><form class="f line" data-self novalidate><div><label class="q" for="s1">Your in-game name</label><input id="s1" type="text" maxlength="32" autocomplete="off"></div><div><label class="q" for="s2">Class</label><select id="s2">${UI.jobList}</select></div><div><label class="q" for="s3">Level</label><input id="s3" type="number" min="1" max="190" value="100"></div><button class="cta" type="submit">Add my card</button></form><span class="err" role="alert"></span></div>`; ScrollTrigger.refresh(); return; }
+      if (!p) return;
       mine.innerHTML = p.status !== 'accepted' ? `<div class="mtxt"><h2 class="tall">Thanks, ${esc(p.name)}</h2><p>Your application is waiting for an answer. Once you are accepted, you can put your own character picture here.</p></div>`
         : `<div class="frame panel violet" tabindex="-1">${face(p, false)}</div><div class="mtxt"><h2 class="tall">This is your card, ${esc(p.name)}</h2><p>Put your own character on it. A screenshot from the game works well.</p><label class="q" for="pic">${p.photo ? 'Choose another picture' : 'Choose a picture'}</label><input id="pic" type="file" accept="image/*"><span class="err" role="alert"></span><div class="adj" hidden><p class="hint">Drag the picture to move it.</p><label class="q" for="zoom">Zoom</label><input id="zoom" type="range" min="1" max="5" step="0.01" value="1"><div class="acts"><button class="cta" type="button" data-save>Save my picture</button><button class="cta quiet" type="button" data-cancel>Cancel</button></div></div>${p.photo ? '<button class="textlink" type="button" data-default>Use the class picture again</button>' : ''}<div class="mdet"><p>Levelled up, changed class or renamed in the game?</p><a class="cta bone" href="apply?details">Change my details</a></div></div>`;
       ScrollTrigger.refresh();
     };
+    mine.addEventListener('submit', (e) => {
+      if (!e.target.matches('[data-self]')) return; e.preventDefault(); const f = e.target, er = $('.err', mine), nm = $('#s1', f).value.trim();
+      if (!nm) { er.textContent = 'Type your in-game name.'; $('#s1', f).focus(); return; }
+      busy($('[type=submit]', f), async () => { const bad = await GUILD.apply(o.gid, { name: nm, job: $('#s2', f).value, level: Math.min(190, Math.max(1, Math.round(+$('#s3', f).value) || 1)) }); if (bad) { if (er.isConnected) er.textContent = bad; else UI.toast(bad, true); } else UI.toast('Your card is on the list.'); });
+    }, L);
     const place = () => { // keeps the picture covering the whole card
       const box = $('.frame', mine), k = Math.max(W / cut.im.naturalWidth, HH / cut.im.naturalHeight) * cut.z; cut.w = cut.im.naturalWidth * k; cut.h = cut.im.naturalHeight * k;
       cut.x = Math.min(0, Math.max(W - cut.w, cut.x)); cut.y = Math.min(0, Math.max(HH - cut.h, cut.y)); const s = box.clientWidth / W;
-      Object.assign(cut.im.style, { width: cut.w * s + 'px', height: cut.h * s + 'px', transform: `translate(${cut.x * s}px, ${cut.y * s}px)` }); $('#zoom').style.setProperty('--f', ((cut.z - 1) / 4) * 100);
+      Object.assign(cut.im.style, { width: cut.w * s + 'px', height: cut.h * s + 'px', transform: `translate(${cut.x * s}px, ${cut.y * s}px)` }); $('#zoom', mine).style.setProperty('--f', ((cut.z - 1) / 4) * 100);
     };
     mine.addEventListener('change', (e) => {
       if (e.target.id !== 'pic' || !e.target.files[0]) return; const er = $('.err', mine), im = new Image(); er.textContent = '';
       im.onerror = () => { er.textContent = 'This browser cannot open that picture. Try a JPG or PNG.'; e.target.value = ''; };
-      im.onload = () => { if (!im.naturalWidth) return im.onerror(); im.className = 'raw'; im.alt = ''; im.draggable = false; const box = $('.frame', mine); $$('.raw', box).forEach((x) => x.remove()); box.append(im); box.classList.add('live'); box.tabIndex = 0; cut = { im, z: 1, x: 0, y: 0 }; const k = Math.max(W / im.naturalWidth, HH / im.naturalHeight); cut.x = (W - im.naturalWidth * k) / 2; cut.y = (HH - im.naturalHeight * k) / 2; $('#zoom').value = 1; $('.adj', mine).hidden = false; place(); ScrollTrigger.refresh(); };
+      im.onload = () => { if (!im.naturalWidth) return im.onerror(); im.className = 'raw'; im.alt = ''; im.draggable = false; const box = $('.frame', mine); $$('.raw', box).forEach((x) => x.remove()); box.append(im); box.classList.add('live'); box.tabIndex = 0; cut = { im, z: 1, x: 0, y: 0 }; const k = Math.max(W / im.naturalWidth, HH / im.naturalHeight); cut.x = (W - im.naturalWidth * k) / 2; cut.y = (HH - im.naturalHeight * k) / 2; $('#zoom', mine).value = 1; $('.adj', mine).hidden = false; place(); ScrollTrigger.refresh(); };
       im.src = URL.createObjectURL(e.target.files[0]);
-    });
-    mine.addEventListener('input', (e) => { if (e.target.id !== 'zoom' || !cut) return; const z = +e.target.value, r = z / cut.z; cut.x = W / 2 - (W / 2 - cut.x) * r; cut.y = HH / 2 - (HH / 2 - cut.y) * r; cut.z = z; place(); }); // zooms around the middle
+    }, L);
+    mine.addEventListener('input', (e) => { if (e.target.id !== 'zoom' || !cut) return; const z = +e.target.value, r = z / cut.z; cut.x = W / 2 - (W / 2 - cut.x) * r; cut.y = HH / 2 - (HH / 2 - cut.y) * r; cut.z = z; place(); }, L); // zooms around the middle
     let grab = null; const step = () => W / $('.frame', mine).clientWidth;
-    mine.addEventListener('pointerdown', (e) => { if (!cut || !e.target.closest('.frame')) return; e.preventDefault(); grab = { x: e.clientX, y: e.clientY }; });
-    window.addEventListener('pointermove', (e) => { if (!grab || !cut) return; cut.x += (e.clientX - grab.x) * step(); cut.y += (e.clientY - grab.y) * step(); grab = { x: e.clientX, y: e.clientY }; place(); });
-    ['pointerup', 'pointercancel'].forEach((k) => window.addEventListener(k, () => { grab = null; }));
-    mine.addEventListener('keydown', (e) => { const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (!d || !cut || !e.target.closest('.frame')) return; e.preventDefault(); cut.x += d[0]; cut.y += d[1]; place(); });
-    window.addEventListener('resize', () => cut && place());
+    mine.addEventListener('pointerdown', (e) => { if (!cut || !e.target.closest('.frame')) return; e.preventDefault(); grab = { x: e.clientX, y: e.clientY }; }, L);
+    window.addEventListener('pointermove', (e) => { if (!grab || !cut) return; cut.x += (e.clientX - grab.x) * step(); cut.y += (e.clientY - grab.y) * step(); grab = { x: e.clientX, y: e.clientY }; place(); }, L);
+    ['pointerup', 'pointercancel'].forEach((k) => window.addEventListener(k, () => { grab = null; }, L));
+    mine.addEventListener('keydown', (e) => { const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (!d || !cut || !e.target.closest('.frame')) return; e.preventDefault(); cut.x += d[0]; cut.y += d[1]; place(); }, L);
+    window.addEventListener('resize', () => cut && $('.frame', mine) && place(), L);
     mine.addEventListener('click', (e) => {
-      const b = e.target.closest('button'), p = ME.player(); if (!b || !p) return; const er = $('.err', mine), tell = (bad) => { if (bad && er.isConnected) er.textContent = bad; else if (bad) UI.toast(bad, true); };
+      const b = e.target.closest('button'), p = o.me(); if (!b || !p) return; const er = $('.err', mine), tell = (bad) => { if (bad && er && er.isConnected) er.textContent = bad; else if (bad) UI.toast(bad, true); };
       if ('cancel' in b.dataset) { sig = ''; own(); }
       if ('default' in b.dataset) busy(b, async () => tell(await TEAM.photo(p.id, '')));
       if ('save' in b.dataset && cut) busy(b, async () => { const c = document.createElement('canvas'); c.width = W; c.height = HH; const x = c.getContext('2d'); x.fillStyle = '#160a28'; x.fillRect(0, 0, W, HH); x.drawImage(cut.im, cut.x, cut.y, cut.w, cut.h); const file = await UI.pack(c, false); tell(file ? await TEAM.photo(p.id, file) : 'That picture could not be saved. Try another one.'); });
-    });
-    own(); document.addEventListener('store', own);
+    }, L);
+    own(); document.addEventListener('store', own, L);
+  };
+  if (page === 'members') roster({ root: document, gid: '', who: () => 'CONQUER', list: TEAM.list, me: ME.player, helps: ME.boss, lead: ME.lead, waiting: () => (ME.boss() ? TEAM.waiting().length : 0) });
+  if (page === 'guild') { // the Members tab of another guild: mounted again each time js/guilds.js builds the tab again
+    const gid = params.get('g') || '', G = () => GUILD.get(gid) || { name: 'this guild', people: [] };
+    const mount = () => { const root = $('.gbody [data-roster]'); if (!root || root.dataset.on) return; root.dataset.on = '1';
+      roster({ root, gid, who: () => G().name, list: () => GUILD.team(gid), me: () => { const c = ME.card(); return c && c.team === gid ? c : null; }, helps: () => !!(G().mine || G().helps), lead: () => !!G().mine, waiting: () => (G().people || []).length }); };
+    mount(); document.addEventListener('gbuilt', mount);
   }
 
   /* ───────── the guild wars coming up: on News and events, and at the top of the Guild wars page ───────── */
@@ -244,10 +277,13 @@ STORE.ready.then(function () {
     // A CONQUER member, or someone whose CONQUER application is in, uses this form for CONQUER only (another guild's Apply tab still works for them).
     const gp = $('.gpick', f), gopts = gp && $('.gopts', gp), mh = $('#h-msg'), MH = mh ? mh.textContent : ''; let to = params.get('g') || 'conquer', sentG = null, optSig = '';
     const options = () => [GUILD.HOME, ...GUILD.list().filter((g) => g.full === 'yes' && !g.mine && !g.helps)];
-    const target = () => (gp && !gp.hidden ? options().find((g) => g.id === to) || null : GUILD.HOME);
+    const card = () => { const c = ME.card(); return c && GUILD.list().some((g) => g.id === c.team) ? c : null; }; // their application or card in another guild on this site
+    const own = () => ME.player() || card() || mine, home = (p) => !p || !p.team || p.team === 'conquer'; // whose it is: CONQUER's, or that guild's
+    const teamOf = (p) => (home(p) ? GUILD.HOME : GUILD.get(p.team) || GUILD.HOME), member = (p) => !!p && p.status === 'accepted';
+    const target = () => { const p = own(); if (member(p)) return teamOf(p); return gp && !gp.hidden ? options().find((g) => g.id === to) || null : teamOf(p); };
     const picker = () => {
       if (!gp) return; // an Apply page cached from before this version: CONQUER only
-      const all = options(), p = ME.player() || mine; gp.hidden = all.length < 2 || !!p;
+      const all = options(), p = own(); gp.hidden = all.length < 2 || member(p);
       const s = all.map((g) => [g.id, g.name, g.logo, g.color].join('|')).join() + '/' + to;
       if (s !== optSig) { optSig = s; gopts.innerHTML = all.map((g) => `<button type="button" data-to="${g.id}" class="${g.id === to ? 'on' : ''}" aria-pressed="${g.id === to}">${crest(g).replace(/ alt="[^"]*"/, ' alt=""')}<span>${esc(g.name)}</span></button>`).join(''); }
       const t = target(); if (mh) mh.textContent = !t || t.home ? MH : `Past guilds, friends already in ${t.name}, or why you picked it.`;
@@ -275,12 +311,14 @@ STORE.ready.then(function () {
     const fill = (p) => { f.ign.value = p.name; f.msg.value = p.msg || ''; f.gnow.value = p.guild || ''; state.play = [...(p.play || [])]; state.want = [...(p.want || [])]; chips(); state.level = p.level; pick(jobs[p.job] ? p.job : 'vagrant'); }; // their own answers, back in the form
     const sum = (p, to = 'CONQUER') => [`Application to ${to}`, '', `Name: ${p.name}`, `Level: ${p.level}`, `Class: ${jobName(p)}`, `Discord: ${p.discord || ''}`, ...(p.guild ? [`Guild now: ${p.guild}`] : []), `Plays: ${(p.play || []).join(', ')}`, ...((p.want || []).length ? [`Wants to: ${p.want.join(', ')}`] : []), ...(p.msg ? [`Message: ${p.msg}`] : [])].join('\n');
     const role = () => { // which part this visitor gets: the sign-in notice, the form, "sent", or "you are in" (a member can open the form again to change their details)
-      picker(); const u = ME.user(), p = ME.player() || mine, member = !!p && p.status === 'accepted', now = !u ? gate : (p || sentG) && !edit ? done : f, key = [now === gate ? 0 : now === f ? 1 : 2, p ? [p.status, p.name, p.level, p.job, p.msg, p.guild, (p.play || []).join(), (p.want || []).join()] : '', ME.boss(), saved, sentG ? JSON.stringify(sentG) : ''].join();
+      picker(); const u = ME.user(), p = own(), t = teamOf(p), member = !!p && p.status === 'accepted', now = !u ? gate : (p || sentG) && !edit ? done : f, key = [now === gate ? 0 : now === f ? 1 : 2, p ? [p.status, p.name, p.level, p.job, p.msg, p.guild, (p.play || []).join(), (p.want || []).join()] : '', ME.boss(), saved, sentG ? JSON.stringify(sentG) : '', t.id, t.name].join();
       [gate, f, done].forEach((el) => { el.hidden = el !== now; }); sec.classList.toggle('nodc', !u); if (u) f.dc.value = u.discord;
-      mnote.hidden = !member; sendb.textContent = member ? 'Save my details' : 'Send my application';
-      const gq = $('.gnow', f); if (gq) gq.hidden = member; // a member is in CONQUER now: the question about another guild is only for applying
+      mnote.hidden = !member; mnote.textContent = `You are already in ${t.name}. Saving updates your card straight away, with no new approval.`; sendb.textContent = member ? 'Save my details' : 'Send my application';
+      const gq = $('.gnow', f); if (gq) gq.hidden = member; // a member is in that guild now: the question about another guild is only for applying
       if (key === part) return; part = key;
       if (now === done) done.innerHTML = sentG && !p ? `<h2 class="tall">Application sent</h2><p>It went to ${esc(sentG.g.name)}. Their leader or one of their officers reads it and messages you on Discord.</p><pre>${esc(sum(sentG.d, sentG.g.name))}</pre><div class="acts"><button class="cta bone" type="button" data-edit>Change my answers</button><a class="textlink" href="guild?g=${esc(sentG.g.id)}">See the page of ${esc(sentG.g.name)}</a></div>`
+        : member && !home(p) ? `<h2 class="tall">You are in</h2>${saved ? '<p class="said">Saved. Your card shows your new details.</p>' : ''}<p>Welcome to ${esc(t.name)}, ${esc(p.name)}. Your card is on the Members tab of its page, and you can put your own character picture on it. Levelled up, changed class or renamed in the game? Change your details here, with no new approval. Moving to another guild? Ask the leader of ${esc(t.name)} to take you off their list first.</p><div class="acts"><a class="cta" href="guild?g=${esc(t.id)}&amp;tab=members&amp;m=${esc(p.id)}">See my card</a><button class="cta bone" type="button" data-edit>Change my details</button></div>`
+        : p && !home(p) ? `<h2 class="tall">Application sent</h2><p>It went to ${esc(t.name)}. Their leader or one of their officers reads it and messages you on Discord. Sign in here again on any device to see where it stands.</p><pre>${esc(sum(p, t.name))}</pre><div class="acts"><button class="cta bone" type="button" data-edit>Change my answers</button><a class="textlink" href="guild?g=${esc(t.id)}">See the page of ${esc(t.name)}</a></div>`
         : member ? `<h2 class="tall">You are in</h2>${saved ? '<p class="said">Saved. Your card shows your new details.</p>' : ''}<p>Welcome to CONQUER, ${esc(p.name)}. Your card is on the Members page, and you can put your own character picture on it. Levelled up, changed class or renamed in the game? Change your details here, with no new approval.</p><div class="acts"><a class="cta" href="members?m=${p.id}">See my card</a><button class="cta bone" type="button" data-edit>Change my details</button></div>`
         : `<h2 class="tall">Application sent</h2><p>An officer reads it and messages you on Discord. Sign in here again on any device to see where it stands.</p><pre>${esc(sum(p))}</pre><div class="acts"><button class="cta bone" type="button" data-edit>Change my answers</button><a class="textlink" href="members">See the Members page</a></div>${ME.boss() ? '<p class="hint">You are CONQUER staff: accept yourself on <a class="textlink" href="leader">the leader page</a> to get your own card.</p>' : ''}`;
       lenis.resize(); ScrollTrigger.refresh();
@@ -298,9 +336,9 @@ STORE.ready.then(function () {
       const ok = [err('ign', !nm ? 'Type your in-game name so we know who to invite.' : [...nm].length > 32 ? 'In-game names can be up to 32 characters.' : ''), err('play', state.play.length ? '' : 'Pick at least one time you usually play.')];
       if (ok.includes(false)) { const first = [f.ign, $('[data-k="play"] button')][ok.indexOf(false)]; first.focus({ preventScroll: true }); lenis.scrollTo(first, { offset: -180 }); return; }
       busy($('[type=submit]', f), async () => {
-        const was = ME.player() || mine, member = !!was && was.status === 'accepted'; // a member changes their card; anyone else sends (or sends again) an application
+        const was = own(), member = !!was && was.status === 'accepted'; // a member changes their card; anyone else sends (or sends again) an application
         const t = target(); if (!t) { err('gpick', 'Pick the guild you are joining.'); lenis.scrollTo(gp, { offset: -180 }); return; }
-        if (!t.home) { // to another guild on this site: it waits on that guild's Apply tab. Sending again replaces the earlier one
+        if (!t.home && !member) { // to another guild on this site: it waits on that guild's Apply tab. Sending again replaces the earlier one
           const d = { name: f.ign.value.trim(), level: state.level, job: state.job, play: [...state.play], want: [...state.want], msg: f.msg.value.trim(), guild: f.gnow.value.trim() }, bad = await GUILD.apply(t.id, d);
           if (bad) { const at = /guild/i.test(bad) ? 'gpick' : 'ign'; err(at, bad); lenis.scrollTo(at === 'gpick' ? gp : f.ign, { offset: -180 }); return; }
           sentG = { g: { id: t.id, name: t.name }, d: { ...d, discord: (ME.user() || {}).discord || '' } }; edit = false; role(); lenis.scrollTo('.apply', { offset: -110 });
@@ -312,8 +350,8 @@ STORE.ready.then(function () {
         gsap.fromTo(done, { x: -60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: 'expo.out' });
       });
     });
-    done.addEventListener('click', (e) => { if (!e.target.closest('[data-edit]')) return; const p = ME.player() || mine || (sentG && sentG.d); if (p) fill(p); edit = true; saved = false; role(); lenis.scrollTo('.apply', { offset: -110 }); });
-    if (params.has('details')) { const p = ME.player(); if (p && p.status === 'accepted') { fill(p); edit = true; setTimeout(() => lenis.scrollTo(sec, { offset: -110 }), 900); } } // "Change my details" on the Members page
+    done.addEventListener('click', (e) => { if (!e.target.closest('[data-edit]')) return; const p = own() || (sentG && sentG.d); if (p) fill(p); if (p && p.team && !member(p) && !params.get('g')) to = p.team; edit = true; saved = false; role(); lenis.scrollTo('.apply', { offset: -110 }); });
+    if (params.has('details')) { const p = ME.player() || card(); if (p && p.status === 'accepted') { fill(p); edit = true; setTimeout(() => lenis.scrollTo(sec, { offset: -110 }), 900); } } // "Change my details" on a Members page
     role(); document.addEventListener('store', role);
     if (STORE.justIn && ME.user()) setTimeout(() => { lenis.scrollTo(sec, { offset: -110 }); if (!f.hidden) f.ign.focus({ preventScroll: true }); }, 1300); // back from Discord: straight to the form
   }

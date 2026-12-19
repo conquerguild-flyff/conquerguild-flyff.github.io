@@ -81,7 +81,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
   /* ───────── the copy this visitor may see ───────── */
   const GID = /\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : null; // on a guild's page its long lists come along
   const WID = /\/match(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('w') || null : null; // on a war's page the line-ups of an older war come along
-  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [] });
+  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [], card: null });
   const sigOf = (s) => JSON.stringify({ ...s, now: 0 });
   let snap = blank(), fresh = false, cur = null, next = null;
   const ping = () => document.dispatchEvent(new Event('store'));
@@ -151,6 +151,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
     talks: () => !!snap.chatas || ME.can(),                                     // may write in the chat: our staff, our accepted members, leaders of approved guilds
     shares: () => snap.me === 'conquer' || (ME.player() || {}).status === 'accepted', // may add photos to the Gallery page
     player: () => snap.players.find((p) => p.mine) || null,                     // their own application or member card
+    card: () => snap.card || null,                                              // the same in another guild on this site: { team, status, ... } (one player, one guild)
     user: () => snap.user,                                                      // { discord, shown, avatar } once signed in with Discord
     chatAs: () => snap.chatas || '',
     helps: () => snap.guilds.filter((g) => g.helps && !g.mine && g.status === 'approved'), // the other guilds whose leader named them an officer: they answer its applications                                            // how their chat lines are signed, [CONQ]derf, if they may write
@@ -163,6 +164,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
     list: () => snap.guilds.filter((g) => g.status === 'approved'),
     waiting: () => snap.guilds.filter((g) => g.status === 'waiting'),
     asking: () => snap.guilds.filter((g) => g.status === 'approved' && g.full === 'asked'),
+    team: (gid) => { const g = find(gid); return ((g && g.members) || []).map((m) => ({ ...m, rank: RANK[m.role] || 'Member' })).sort((a, b) => order(a) - order(b) || b.level - a.level || a.name.localeCompare(b.name)); }, // its member cards, ranked like ours
     add: async (d) => { // the signed-in Discord account becomes that guild's leader. Answers { id } or { bad }
       let logo = ''; if (d.logo) { const up = await upload('logo', d.logo); if (up.bad) return { bad: up.bad }; logo = up.url; }
       const r = await rpc('guild_add', { p_name: d.name, p_leader: d.leader, p_about: d.about, p_logo: logo }); if (r.bad) return { bad: r.bad }; if (!r.v || r.v.bad) return { bad: (r.v && r.v.bad) || OOPS };
@@ -186,7 +188,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
     officer: (gid, dc, add) => change('guild_officer', { p_gid: gid, p_name: dc, p_add: !!add }), // the leader names an officer by Discord name, or takes one off
   };
 
-  /* ───────── CONQUER's own players: apply, get accepted, then put up your own picture ───────── */
+  /* ───────── CONQUER's own players: apply, get accepted, then put up your own picture (TEAM.edit and TEAM.photo also work on a card in another guild) ───────── */
   const RANK = { leader: 'Guild leader', officer: 'Officer' }, order = (m) => (m.role === 'leader' ? 0 : m.role === 'officer' ? 1 : 2);
   const TEAM = {
     list: () => snap.players.filter((p) => p.status === 'accepted').map((p) => ({ ...p, rank: RANK[p.role] || 'Member' })).sort((a, b) => order(a) - order(b) || b.level - a.level || a.name.localeCompare(b.name)),
@@ -197,7 +199,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
     answer: (pid, status) => change('team_answer', { p_pid: pid, p_status: status }),
     role: (pid, role) => change('team_role', { p_pid: pid, p_role: role }), // 'officer', or '' for a plain member; the server lets only our guild leader do it
     photo: async (pid, file) => { // file: their new picture, or '' to go back to the class art
-      const old = (snap.players.find((p) => p.id === pid) || {}).photo; let url = '';
+      const old = (snap.players.find((p) => p.id === pid) || (snap.card && snap.card.id === pid && snap.card) || {}).photo; let url = '';
       if (file) { const up = await upload('me', file); if (up.bad) return up.bad; url = up.url; }
       const bad = await change('team_photo', { p_pid: pid, p_url: url }); if (!bad && !url && old) unload(old); return bad;
     },
