@@ -92,15 +92,24 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [], card: null, notes: [], news: [] });
   const sigOf = (s) => JSON.stringify({ ...s, now: 0 });
   let snap = blank(), fresh = false, cur = null, next = null;
+  // notes marked read on this device: id -> { at: the note's time, done: when the server had it (Infinity until then). An answer that
+  // left before that was made without it, and would bring the bell's number back (20 December 2026)
+  const readNow = new Map();
   const ping = () => document.dispatchEvent(new Event('store'));
+  const uidNow = () => (ses ? ses.uid : '');
+  // the person on this device changed and the site did not answer: nothing of the last person stays on the screen or in the copy
+  const forget = () => { snap = blank(); fresh = false; ls.set(CKEY, null); ping(); loop(); }; // and it asks again within seconds
   const unAs = () => { AS = null; try { sessionStorage.removeItem(AKEY); } catch { /* fine */ } };
   const fetchAll = async () => {
     if (AS && !ses) unAs(); // signed out (in another tab): back to an ordinary visitor
-    const wh = { ...(GID ? { p_guild: GID } : {}), ...(WID ? { p_war: WID } : {}) };
+    const wh = { ...(GID ? { p_guild: GID } : {}), ...(WID ? { p_war: WID } : {}) }, who = uidNow(), t0 = Date.now();
     let r; try { r = await rpc(AS ? 'snapshot_as' : 'snapshot', AS ? { p_as: AS.id || null, ...wh } : wh); } catch { return OOPS; }
+    if (uidNow() !== who) return fetchAll(); // signed out, or in as someone else, while it was on its way: that answer was for the last person
     if (AS && !r.bad && typeof r.v === 'string') { note = r.v; unAs(); return fetchAll(); } // the database said no: their own view again, and why
     if (r.bad || !r.v || typeof r.v !== 'object') return r.bad || OOPS;
-    const was = sigOf(snap); snap = { ...blank(), ...r.v }; fresh = true; if (!AS) ls.set(CKEY, { uid: ses ? ses.uid : '', guild: GID, war: WID, at: Date.now(), data: snap });
+    const notes = (r.v.notes || []).map((n) => { const k = readNow.get(n.id); return !n.read && k && k.at === n.at && t0 < k.done ? { ...n, read: true } : n; });
+    readNow.forEach((k, id) => { if (k.done < t0) readNow.delete(id); }); // answers from now on know those
+    const was = sigOf(snap); snap = { ...blank(), ...r.v, notes }; fresh = true; if (!AS) ls.set(CKEY, { uid: ses ? ses.uid : '', guild: GID, war: WID, at: Date.now(), data: snap });
     if (sigOf(snap) !== was) ping(); return '';
   };
   // looks again. One at a time: whoever asks while one is on its way gets the one after it, so it is never older than their change
@@ -123,8 +132,15 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   const loop = () => { clearTimeout(timer); const ms = pace(); if (ms) timer = setTimeout(() => look().then(loop, loop), ms); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); loop(); });
   ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((k) => window.addEventListener(k, () => { const slept = Date.now() - seen > 3 * 60e3; seen = Date.now(); if (slept) { look(); loop(); } }, { passive: true }));
-  window.addEventListener('pageshow', (e) => { if (e.persisted) { look(); loop(); } });
-  window.addEventListener('storage', (e) => { if (e.key === SKEY) { const s = ls.get(SKEY); ses = s && s.access_token && s.uid ? s : null; load(); } }); // signed in or out in another tab
+  // the sign-in kept on this device again: someone signed in or out in another tab, or on another page before Back brought this one back
+  // as it was (20 December 2026: it went on as the person who had signed out)
+  const reread = () => {
+    const s = ls.get(SKEY), was = uidNow(); ses = s && s.access_token && s.uid ? s : null;
+    if (uidNow() === was) return look();
+    return load().then((bad) => { if (bad) forget(); });
+  };
+  window.addEventListener('pageshow', (e) => { if (e.persisted) { reread(); loop(); } });
+  window.addEventListener('storage', (e) => { if (e.key === SKEY) reread(); });
   synced.then(loop, loop);
 
   // sends a change, then looks again, so the page shows what the server really has
@@ -162,7 +178,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     if (AS) return ASBAD;
     const tok = ses && ses.access_token; out();
     if (tok) { try { await ask(`${API}/auth/v1/logout?scope=local`, { method: 'POST', headers: { apikey: KEY, authorization: 'Bearer ' + tok } }, 6000); } catch { /* signed out on this device either way */ } }
-    await load(); return '';
+    if (await load()) forget(); // the site did not answer: their things leave the screen now, and the page fills in when it answers
+    return '';
   };
   const ME = {
     id: () => snap.me, boss: () => snap.me === 'conquer', lead: () => !!snap.lead, guild: myGuild, // lead: our guild leader, who alone hands out the officer role
@@ -278,7 +295,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     // Photos tab (none: our Gallery page). Answers '' or a sentence
     add: async (big, small, w, h, team) => {
       const nm = () => 'g-' + [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
-      const full = (r) => (r.bad === OFF || r.bad === SIGN ? r.bad : 'That photo could not be saved. If you have shared a lot of photos already, ask an officer to remove an old one first.');
+      const full = (r) => (r.bad === OFF || r.bad === SIGN || r.bad === ASBAD ? r.bad : 'That photo could not be saved. If you have shared a lot of photos already, ask an officer to remove an old one first.');
       const a = await upload(nm(), big); if (a.bad) return full(a);
       const b = await upload(nm(), small); if (b.bad) { unload(a.url); return full(b); }
       const bad = await change('gallery_add', { p_big: pathOf(a.url), p_small: pathOf(b.url), p_w: w, p_h: h, ...(team && team !== 'conquer' ? { p_team: team } : {}) });
@@ -297,7 +314,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     // d: { title, text } and, for a picture, big and small (already made small enough to keep) with the big one's w and h. Answers '' or a sentence
     add: async (team, d) => {
       const nm = () => 'n-' + [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
-      const full = (r) => (r.bad === OFF || r.bad === SIGN ? r.bad : 'That picture could not be saved. If you already have many pictures here, remove one first.');
+      const full = (r) => (r.bad === OFF || r.bad === SIGN || r.bad === ASBAD ? r.bad : 'That picture could not be saved. If you already have many pictures here, remove one first.');
       let big = '', small = '';
       if (d.big && d.small) {
         const a = await upload(nm(), d.big); if (a.bad) return full(a);
@@ -319,9 +336,12 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     read: async (ids) => {
       if (AS) return '';
       const set = new Set(ids); let hit = false;
-      snap.notes = (snap.notes || []).map((n) => (set.has(n.id) && !n.read ? ((hit = true), { ...n, read: true }) : n)); if (!hit) return '';
+      snap.notes = (snap.notes || []).map((n) => { if (!set.has(n.id) || n.read) return n; hit = true; readNow.set(n.id, { at: n.at, done: Infinity }); return { ...n, read: true }; }); if (!hit) return '';
       const kept = ls.get(CKEY); if (kept && kept.data) { kept.data.notes = snap.notes; ls.set(CKEY, kept); } ping();
-      const r = await rpc('note_read', { p_ids: [...set] }, false, true); return r.bad || (r.v ? String(r.v) : '');
+      const r = await rpc('note_read', { p_ids: [...set] }, false, true), bad = r.bad || (r.v ? String(r.v) : '');
+      set.forEach((id) => { const k = readNow.get(id); if (k) { if (bad) readNow.delete(id); else k.done = Date.now(); } });
+      if (bad) load(); // not saved: the bell shows what the server has
+      return bad;
     },
   };
 

@@ -220,9 +220,10 @@ STORE.ready.then(function () {
 
   /* ───────── apply: the Apply page, and the Apply tab of every other guild (the same form, part 4, 19 December 2026) ───────── */
   // sec: the form's section. fixed: the guild whose Apply tab it is, '' on the Apply page (there the visitor picks the guild)
-  let unapply = null;
+  let unapply = null, held = null; // held: the answers on a guild's Apply tab while the tab is built again (20 December 2026: level, class and play times went back to the start)
   const applyForm = (sec, fixed = '') => {
-    if (unapply) unapply(); const ac = new AbortController(), L = { signal: ac.signal }; unapply = () => ac.abort(); // a guild page builds its tab again when the guild changes: the old listener goes with it
+    if (unapply) unapply(); const ac = new AbortController(), L = { signal: ac.signal }; // a guild page builds its tab again when the guild changes: the old listener goes with it
+    unapply = () => { ac.abort(); held = fixed ? { fixed, state: { ...state, play: [...state.play], want: [...state.want] }, edit, mine, saved, sentG } : null; };
     const gate = $('.dcfirst', sec), f = $('form', sec), done = $('.done', sec), range = $('#lv', sec), num = $('#lvn', sec), box = $('.jobs', sec), panel = $('.card .panel', sec), mnote = $('.mnote', f), sendb = $('[type=submit]', f);
     const state = { job: byId[params.get('class')] ? params.get('class') : 'knight', level: 60, play: [], want: [] }; let edit = false, mine = null, part = null, saved = false;
     // which guild: CONQUER, or another guild on this site whose full page is open. That guild's leader or one of their officers answers on Discord.
@@ -288,6 +289,8 @@ STORE.ready.then(function () {
     box.addEventListener('click', (e) => { const b = e.target.closest('button'); b && pick(b.dataset.j); });
     f.ign.addEventListener('input', () => { if (f.ign.value.trim()) $('#e-ign', sec).textContent = ''; show(); });
     $$('.chips', sec).forEach((c) => c.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const a = state[c.dataset.k], i = a.indexOf(b.textContent); i < 0 ? a.push(b.textContent) : a.splice(i, 1); b.classList.toggle('on', i < 0); b.setAttribute('aria-pressed', i < 0); if (state.play.length) $('#e-play', sec).textContent = ''; }));
+    { const h = held && fixed && held.fixed === fixed ? held : null; held = null; // the same guild's tab built again: its answers, and the part that was open, come back
+      if (h) { Object.assign(state, h.state); ({ edit, mine, saved, sentG } = h); chips(); } }
     pick(state.job);
     const err = (id, msg) => { $('#e-' + id, sec).textContent = msg; return !msg; };
     f.addEventListener('submit', (e) => {

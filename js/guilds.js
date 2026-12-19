@@ -60,15 +60,37 @@ window.UI = (() => {
   let tip = null, tipT = 0;
   const toast = (text, bad) => { if (!tip) { tip = document.createElement('p'); tip.className = 'toast'; tip.setAttribute('role', 'status'); document.body.append(tip); } tip.textContent = text; tip.classList.toggle('bad', !!bad); void tip.offsetWidth; tip.classList.add('on'); clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove('on'), bad ? 9000 : 5500); };
   // while a change is on its way to the server, its button waits and can not be pressed twice
-  // what someone typed or ticked and has not saved yet stays when that part of the page is redrawn (the page redraws itself when anybody changes something)
-  const keepTyped = (root, write) => {
-    const was = $$('input, textarea, select', root).filter((el) => el.type !== 'file' && (el.id || el.name)).map((el) => {
-      const tick = el.type === 'checkbox' || el.type === 'radio';
-      if (tick ? el.checked === el.defaultChecked : el.tagName === 'SELECT' ? [...el.options].every((o) => o.selected === o.defaultSelected) : el.value === el.defaultValue) return null;
-      return { key: el.id ? '#' + CSS.escape(el.id) : `[name="${CSS.escape(el.name)}"]` + (tick ? `[value="${CSS.escape(el.value)}"]` : ''), tick, v: tick ? el.checked : el.value };
-    }).filter(Boolean);
+  // a field or button again after its part of the page is drawn anew: by its id, its name, or its data-* marks (none: it can not be found)
+  const keyOf = (el) => {
+    const tick = el.type === 'checkbox' || el.type === 'radio';
+    if (el.id) return '#' + CSS.escape(el.id);
+    if (el.name) return `${el.tagName.toLowerCase()}[name="${CSS.escape(el.name)}"]` + (tick ? `[value="${CSS.escape(el.value)}"]` : '');
+    const d = [...el.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+    return d ? el.tagName.toLowerCase() + d : null;
+  };
+  // the keyboard keeps its place when that part of the page is redrawn (20 December 2026: it fell back to the top of the page, and what
+  // was typed next went nowhere)
+  const holdFocus = (root, write) => {
+    const a = document.activeElement, k = a && a !== root && root.contains(a) ? keyOf(a) : null;
+    let at = null; if (k) try { if (typeof a.selectionStart === 'number') at = [a.selectionStart, a.selectionEnd]; } catch { /* not a text field */ }
     write();
-    was.forEach((x) => { const el = root.querySelector(x.key); if (!el) return; if (x.tick) el.checked = x.v; else el.value = x.v; });
+    if (!k || document.activeElement === a) return;
+    const b = root.querySelector(k); if (!b) return;
+    b.focus({ preventScroll: true }); if (at) try { b.setSelectionRange(at[0], at[1]); } catch { /* not a text field */ }
+  };
+  // what someone typed, ticked or picked and has not saved yet stays when that part of the page is redrawn (the page redraws itself when
+  // anybody changes something). A picked picture too, since 20 December 2026: it used to be dropped without a word
+  const keepTyped = (root, write) => {
+    const was = $$('input, textarea, select', root).filter((el) => el.id || el.name).map((el) => {
+      const tick = el.type === 'checkbox' || el.type === 'radio', key = keyOf(el);
+      if (el.type === 'file') return el.files && el.files.length ? { key, files: el.files } : null;
+      if (tick ? el.checked === el.defaultChecked : el.tagName === 'SELECT' ? [...el.options].every((o) => o.selected === o.defaultSelected) : el.value === el.defaultValue) return null;
+      return { key, tick, v: tick ? el.checked : el.value };
+    }).filter(Boolean);
+    holdFocus(root, () => {
+      write();
+      was.forEach((x) => { const el = root.querySelector(x.key); if (!el) return; if (x.files) { try { el.files = x.files; } catch { /* an old browser: picked again by hand */ } } else if (x.tick) el.checked = x.v; else el.value = x.v; });
+    });
   };
   const busy = async (b, fn) => { if (!b) return fn(); if (b.disabled) return undefined; b.disabled = true; b.classList.add('wait'); try { return await fn(); } finally { b.disabled = false; b.classList.remove('wait'); } };
   // what waits for CONQUER's leader and officers, part by part: [part of the leader page, how many, one, more than one]
@@ -258,11 +280,11 @@ window.UI = (() => {
     });
     draw(); return draw;
   };
-  return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, wall, news, newsForm, recent };
+  return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, holdFocus, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, wall, news, newsForm, recent };
 })();
 
 STORE.ready.then(function () {
-  const { COLORS, SCENES, tint, crest, name, page, lock, scene, shrink, jobList, warCard, brief, esc, toast, busy, keepTyped, todo, mate, warViews } = UI, { jobs } = CONQUER;
+  const { COLORS, SCENES, tint, crest, name, page, lock, scene, shrink, jobList, warCard, brief, esc, toast, busy, keepTyped, holdFocus, todo, mate, warViews } = UI, { jobs } = CONQUER;
   const here = document.body.dataset.page, q = new URLSearchParams(location.search);
   const on = (fn) => document.addEventListener('store', fn);
   const clock = (at) => new Date(at).toLocaleTimeString('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
@@ -336,28 +358,32 @@ STORE.ready.then(function () {
   /* ───────── chat, on every page ───────── */
   document.body.insertAdjacentHTML('beforeend', `<button class="chatb" type="button" aria-expanded="false" aria-controls="chat">Guild chat</button>
     <section class="chat" id="chat" aria-label="Guild chat" data-lenis-prevent hidden><header><h2 class="tall">Guild chat</h2><button class="x" type="button" aria-label="Close chat">&times;</button></header><ol aria-live="polite"></ol><form novalidate><label class="vh" for="cm">Message</label><input id="cm" type="text" maxlength="200" autocomplete="off"><button class="cta small" type="submit">Send</button></form><p class="why"></p></section>`);
-  const chat = $('#chat'), cb = $('.chatb'), list = $('ol', chat), cf = $('form', chat), cm = $('#cm'), why = $('.why', chat); let last = null;
+  const chat = $('#chat'), cb = $('.chatb'), list = $('ol', chat), cf = $('form', chat), cm = $('#cm'), why = $('.why', chat); let last = null, listH = '', whyH = '', oops = '';   // oops: what went wrong with the last message, shown until they type or send again
   const keep = (v) => { try { v === undefined ? (v = sessionStorage.getItem('conquer-chat')) : sessionStorage.setItem('conquer-chat', v); } catch { /* fine */ } return v === '1'; };
   const chatter = () => {
     const all = CHAT.list(), boss = ME.boss(), me = ME.guild(), can = ME.talks(), pl = ME.player(), today = WAR.dayOf(Date.now());
-    list.innerHTML = all.length ? all.map((m) => `<li>${m.guild ? crest(m.guild) : ''}<div><p class="by">${esc(m.by)} <time>${WAR.dayOf(m.at) === today ? '' : WAR.date(m.at, { month: 'short', day: 'numeric' }) + ', '}${clock(m.at)}</time></p><p>${esc(m.text)}</p></div>${boss ? `<button type="button" data-del="${m.id}" aria-label="Delete this message">&times;</button>` : ''}</li>`).join('') : '<li class="none">No messages yet.</li>';
+    const lh = all.length ? all.map((m) => `<li>${m.guild ? crest(m.guild) : ''}<div><p class="by">${esc(m.by)} <time>${WAR.dayOf(m.at) === today ? '' : WAR.date(m.at, { month: 'short', day: 'numeric' }) + ', '}${clock(m.at)}</time></p><p>${esc(m.text)}</p></div>${boss ? `<button type="button" data-del="${m.id}" aria-label="Delete this message">&times;</button>` : ''}</li>`).join('') : '<li class="none">No messages yet.</li>';
+    if (lh !== listH) { listH = lh; holdFocus(list, () => { list.innerHTML = lh; }); }   // drawn again only when it changed, and the keyboard keeps its place
     cf.hidden = !can; cm.placeholder = can ? `Write as ${ME.chatAs() || (me && !me.home ? me.name : 'CONQUER')}` : '';
-    why.innerHTML = can ? 'Everyone who visits the site can read this chat.' : me ? "You can write here once CONQUER's leader approves your guild." : pl && pl.status === 'waiting' ? 'You can write here once you are accepted into CONQUER.'
+    const wh = oops ? esc(oops) : can ? 'Everyone who visits the site can read this chat.' : me ? "You can write here once CONQUER's leader approves your guild." : pl && pl.status === 'waiting' ? 'You can write here once you are accepted into CONQUER.'
       : ME.user() ? 'Everyone can read. To write, <a class="textlink" href="apply">apply to CONQUER</a> or <a class="textlink" href="add-guild">add your guild</a>.' : 'Everyone can read. CONQUER members and guild leaders write here: <button class="textlink" type="button" data-signin>sign in</button> or <a class="textlink" href="add-guild">add your guild</a>.';
+    if (wh !== whyH) { whyH = wh; holdFocus(why, () => { why.innerHTML = wh; }); }
     const end = all.length ? all[all.length - 1].id : ''; if (end !== last) { last = end; list.scrollTop = list.scrollHeight; }
   };
+  const tell = (t) => { oops = t; chatter(); };
   const toggle = (v, quiet) => { chat.hidden = !v; cb.setAttribute('aria-expanded', v); cb.classList.toggle('off', v); keep(v ? '1' : '0'); STORE.watch(v); if (!v) return quiet || cb.focus({ preventScroll: true }); list.scrollTop = list.scrollHeight; if (!quiet) { gsap.fromTo(chat, { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'expo.out', clearProps: 'transform,opacity' }); (cf.hidden ? $('.x', chat) : cm).focus({ preventScroll: true }); } };
   cb.addEventListener('click', () => toggle(true)); $('.x', chat).addEventListener('click', () => toggle(false));
   chat.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggle(false); });
-  list.addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (b) busy(b, async () => { const bad = await CHAT.drop(b.dataset.del); if (bad) why.textContent = bad; }); });
-  cf.addEventListener('submit', (e) => { e.preventDefault(); const text = cm.value; if (!text.trim()) { why.textContent = 'Type a message first.'; return; } const sb = $('button', cf); if (sb.disabled) return; cm.value = ''; // emptied at once: what is typed while the message travels stays, and a message that was refused comes back
-    busy(sb, async () => { const bad = await CHAT.say(text); if (bad) { why.textContent = bad; cm.value = cm.value ? `${text} ${cm.value}` : text; return; } cm.focus({ preventScroll: true }); }); });
+  list.addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (b) busy(b, async () => { const bad = await CHAT.drop(b.dataset.del); if (bad) tell(bad); }); });
+  cf.addEventListener('submit', (e) => { e.preventDefault(); const text = cm.value; if (!text.trim()) { tell('Type a message first.'); return; } const sb = $('button', cf); if (sb.disabled) return; cm.value = ''; // emptied at once: what is typed while the message travels stays, and a message that was refused comes back
+    busy(sb, async () => { tell(''); const bad = await CHAT.say(text); if (bad) { tell(bad); cm.value = cm.value ? `${text} ${cm.value}` : text; return; } cm.focus({ preventScroll: true }); }); });
+  cm.addEventListener('input', () => { if (oops) tell(''); });
   chatter(); on(chatter); if (keep() && innerWidth > 767) toggle(true, true);
 
   /* ───────── notifications, on every page: a bell in the menu bar for whoever has something to hear (store.js ME.hears) ───────── */
   const nbar = $('.nav .r'), bell = document.createElement('div'); bell.className = 'bell'; bell.hidden = true;
   bell.innerHTML = '<button class="bellb" type="button" aria-expanded="false" aria-controls="notes" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b class="cnt" hidden></b></button>'
-    + '<section class="notes" id="notes" aria-label="Notifications" data-lenis-prevent hidden><header><h2 class="tall">Notifications</h2><button class="textlink" type="button" data-allread hidden>Mark all as read</button></header><ol></ol></section>';
+    + '<section class="notes" id="notes" aria-label="Notifications" data-lenis-prevent hidden><header><p class="tall">Notifications</p><button class="textlink" type="button" data-allread hidden>Mark all as read</button></header><ol></ol></section>';
   nbar.insertBefore(bell, nbar.firstChild);
   const nb = $('.bellb', bell), ncnt = $('.cnt', bell), panel = $('.notes', bell), nlist = $('ol', bell), allRead = $('[data-allread]', bell);
   const tname = (t) => (GUILD.get(t) || {}).name || 'your guild';
@@ -424,11 +450,12 @@ STORE.ready.then(function () {
     bell.hidden = !on; document.body.classList.toggle('belled', on);
     if (!on) { if (!panel.hidden) shut(); known = null; return; }
     // new since this page opened: a short message, and the bell rings
-    if (known === null) known = new Set(l.map((n) => n.id));
-    else { const now = fresh.filter((n) => !known.has(n.id)); l.forEach((n) => known.add(n.id)); if (now.length) { toast(now.length === 1 ? noteText(now[0]) : `${now.length} new notifications. Open the bell to see them.`); ring(); } }
+    // by its id and time: a note raised again (the same war asked about again) is news again
+    if (known === null) known = new Set(l.map((n) => n.id + '@' + n.at));
+    else { const now = fresh.filter((n) => !known.has(n.id + '@' + n.at)); l.forEach((n) => known.add(n.id + '@' + n.at)); if (now.length) { toast(now.length === 1 ? noteText(now[0]) : `${now.length} new notifications. Open the bell to see them.`); ring(); } }
     const html = l.length ? l.map((n) => `<li${n.read ? '' : ' class="new"'}><a href="${esc(noteLink(n))}" data-note="${esc(n.id)}">${face(n)}<span class="w"><span class="t">${esc(noteText(n))}</span><time>${ago(n.at)}</time></span>${n.read ? '' : '<i class="dot"></i><span class="vh">, new</span>'}</a></li>`).join('')
       : '<li class="none">Nothing yet. Applications, guild wars and news for you show up here.</li>';
-    if (html !== nsig) { nsig = html; nlist.innerHTML = html; }
+    if (html !== nsig) { nsig = html; holdFocus(nlist, () => { nlist.innerHTML = html; }); }   // "2 min ago" changes it every minute
     ncnt.hidden = !fresh.length; ncnt.textContent = fresh.length > 9 ? '9+' : String(fresh.length);
     nb.setAttribute('aria-label', fresh.length ? `Notifications, ${fresh.length} new` : 'Notifications');
     allRead.hidden = !fresh.length;
@@ -451,7 +478,8 @@ STORE.ready.then(function () {
   bells(); on(bells); setInterval(bells, 30e3); // the times ("5 min ago") move on, and a war's "report who won" shows once the war starts
 
   /* ───────── shared: pictures chosen by the visitor ───────── */
-  const chooser = (input, err, max, clear, done) => input.addEventListener('change', async () => { const f = input.files[0]; if (!f) return; err.textContent = ''; try { done(await shrink(f, max, clear)); } catch (e) { err.textContent = e.message; input.value = ''; } });
+  // done(file), or done(null) when the picture could not be used or the choice was emptied: an earlier one must not be saved instead
+  const chooser = (input, err, max, clear, done) => input.addEventListener('change', async () => { const f = input.files[0]; err.textContent = ''; if (!f) { done(null); return; } try { done(await shrink(f, max, clear)); } catch (e) { err.textContent = e.message; input.value = ''; done(null); } });
   const roll = (g) => { const w = WAR.ahead().find((x) => WAR.has(x, g.id)); return w ? `${WAR.date(w.at, { weekday: 'short', month: 'short', day: 'numeric' })}, vs ${esc((w.A.id === g.id ? w.B : w.A).name)}` : 'No guild war planned'; };
 
   /* ───────── front page: the other guilds, and room for the next one ───────── */
@@ -478,11 +506,11 @@ STORE.ready.then(function () {
       lenis.resize();
     };
     ['gn', 'gl', 'ga'].forEach((k) => f[k].addEventListener('input', () => { if (v(k) && $('#e-' + k)) err(k, ''); show(); }));
-    chooser($('#gp'), $('#e-gp'), 320, true, (file) => { logo = file; if (pic) URL.revokeObjectURL(pic); pic = URL.createObjectURL(file); $('[data-nologo]').hidden = false; show(); });
+    chooser($('#gp'), $('#e-gp'), 320, true, (file) => { logo = file; if (pic) URL.revokeObjectURL(pic); pic = file ? URL.createObjectURL(file) : ''; $('[data-nologo]').hidden = !file; show(); });
     $('[data-nologo]').addEventListener('click', (e) => { logo = null; if (pic) URL.revokeObjectURL(pic); pic = ''; $('#gp').value = ''; e.currentTarget.hidden = true; show(); });
     f.addEventListener('submit', (e) => {
       e.preventDefault();
-      const ok = [err('gn', v('gn') ? '' : 'Type the name of your guild.'), err('gl', v('gl') ? '' : 'Type the in-game name of your guild leader.')];
+      const ok = [err('gn', v('gn') ? '' : 'Type the name of your guild.'), err('gl', !v('gl') ? 'Type the in-game name of your guild leader.' : [...v('gl')].length > 32 ? 'In-game names can be up to 32 characters.' : '')];
       const stop = (k) => { f[k].focus({ preventScroll: true }); lenis.scrollTo(f[k], { offset: -150 }); };
       if (ok.includes(false)) return stop(['gn', 'gl'][ok.indexOf(false)]);
       busy($('[type=submit]', f), async () => {
@@ -557,7 +585,7 @@ STORE.ready.then(function () {
         : `<div class="ask"><h3 class="tall">${own ? 'Schedule a guild war' : `Schedule a guild war with ${esc(g.name)}`}</h3><p>${own ? 'Pick a guild and a day on the calendar. Their leader confirms it with you.' : `Guild leaders: pick a day on the calendar. The leader of ${esc(g.name)} confirms it with you.`}</p><a class="cta bone" href="${own ? 'war' : `war?vs=${gid}`}">Open the calendar</a></div>`)
         + `<div class="hire"><h3 class="tall">Applications are open</h3><p>Players apply to ${esc(g.name)} right here, on its Apply tab.</p><a class="textlink" href="guild?g=${gid}&amp;tab=apply">Apply to ${esc(g.name)}</a></div>`; };
     const warBg = (g) => { const c = COLORS[g.color] || COLORS.violet; return `;--gw:${c[1] === '#fff' ? c[0] : `color-mix(in srgb, ${c[0]} 36%, #12071f)`}`; }; // the Guild war panel: the guild's colour, darker when it is a light one
-    const put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } }; // only when it changed: a part that did not change is left alone
+    const put = (el, h) => { if (el._h !== h) { el._h = h; holdFocus(el, () => { el.innerHTML = h; }); } }; // only when it changed: a part that did not change is left alone
 
     // what stays put while you type (built once) and what follows every change (filled again)
     const VIEW = {
@@ -609,14 +637,18 @@ STORE.ready.then(function () {
     };
 
     let esig = '';
-    const edWire = () => { const e4 = $('#e4', edb), e5 = $('#e5', edb); newLogo = null;
+    const edWire = () => { const e4 = $('#e4', edb), e5 = $('#e5', edb); if (!e4 || !e4.files.length) newLogo = null;   // keepTyped carried a picked logo over: it stays picked
       if (e4) chooser(e4, $('[data-err]', edb), 320, true, (file) => { newLogo = file; });
-      if (e5) chooser(e5, $('[data-err2]', edb), 1400, false, async (file) => { e5.disabled = true; say('Saving your banner...'); did(await GUILD.look(gid, { banner: file }), 'Banner changed.'); e5.disabled = false; e5.value = ''; }); };
+      if (e5) chooser(e5, $('[data-err2]', edb), 1400, false, async (file) => { if (!file) return; e5.disabled = true; say('Saving your banner...'); did(await GUILD.look(gid, { banner: file }), 'Banner changed.'); e5.disabled = false; e5.value = ''; }); };
     const edDraw = (g, own) => {
       if (!edb) return;
       if (!own) { if (edOpen()) popClose(ed); if (esig) { esig = ''; edb.innerHTML = ''; } return; }
-      const s = JSON.stringify([g.name, g.leader, g.discord, g.about, g.color, g.banner, g.full, g.status]);
+      const s = JSON.stringify([g.name, g.leader, g.discord, g.about, g.full, g.status]);
+      edb.style.cssText = tint(g);   // the pop-up sits outside the page body: the chosen banner's outline and the officers' bar need the guild's colour here too
       if (s !== esig) { esig = s; keepTyped(edb, () => { edb.innerHTML = mine(g); }); edWire(); }
+      // a new colour or banner only moves the mark: building the pop-up again would drop a logo that was picked but not saved yet
+      $$('[data-color]', edb).forEach((b) => { const on = b.dataset.color === g.color; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      $$('[data-banner]', edb).forEach((b) => { const on = b.dataset.banner === (g.banner || 'siege'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
       $$('[data-efill]', edb).forEach((el) => put(el, offs(g)));
     };
     const draw = () => {
@@ -661,7 +693,10 @@ STORE.ready.then(function () {
       e.preventDefault(); const k = e.target.dataset.form, v = (id) => $('#' + id).value.trim(), lv = (id) => Math.min(190, Math.max(1, Math.round(+v(id)) || 1)), clear = (...ids) => ids.forEach((id) => { const el = $('#' + id); if (el) el.value = ''; });
       if (!k) return;
       busy($('[type=submit]', e.target), async () => {
-        if (k === 'edit') did(await GUILD.save(gid, { leader: v('e1'), about: v('e3'), logo: newLogo }), 'Your page is saved.');
+        if (k === 'edit') {   // a name the server would refuse is refused here first: the logo keeps one file name, so it would be changed even so
+          if ([...v('e1')].length > 32) { did('In-game names can be up to 32 characters.'); return undefined; }
+          if (did(await GUILD.save(gid, { leader: v('e1'), about: v('e3'), logo: newLogo }), 'Your page is saved.')) { newLogo = null; const e4 = $('#e4', edb); if (e4) e4.value = ''; }
+        }
 
         return undefined;
       });
@@ -718,15 +753,16 @@ STORE.ready.then(function () {
       const today = w.at <= Date.now(), now = [w.title, ME.id(), today, w.A.color, w.B.color, w.A.logo, w.B.logo, w.mins, w.regroup, w.place, w.spawn, (w.rules || []).join('+'), WAR.dayOf(w.at) === WAR.dayOf(Date.now())].join(), same = (w.A.color || 'violet') === (w.B.color || 'violet');
       if (now !== sig) {
         sig = now; document.title = `${w.title} | CONQUER`;
-        box.innerHTML = `<section class="versus" style="--a:${col(w.A)[0]};--ai:${col(w.A)[1]};--b:${same ? '#2c0f5e' : col(w.B)[0]};--bi:${same ? '#fff' : col(w.B)[1]}" data-at="${w.at}"><h1 class="vh">${esc(w.title)}</h1><i class="ha"></i><i class="hb"></i>${half(w.A)}<span class="tall vsx" aria-hidden="true">vs</span>${half(w.B)}</section>
+        keepTyped(box, () => { box.innerHTML = `<section class="versus" style="--a:${col(w.A)[0]};--ai:${col(w.A)[1]};--b:${same ? '#2c0f5e' : col(w.B)[0]};--bi:${same ? '#fff' : col(w.B)[1]}" data-at="${w.at}"><h1 class="vh">${esc(w.title)}</h1><i class="ha"></i><i class="hb"></i>${half(w.A)}<span class="tall vsx" aria-hidden="true">vs</span>${half(w.B)}</section>
           <section class="wh" data-at="${w.at}"><div><p class="lead2">${WAR.date(w.at)}</p></div><p class="cd">${today ? `<b class="tall">${WAR.dayOf(w.at) === WAR.dayOf(Date.now()) ? 'Today' : 'Played'}</b>` : '<b class="tall" role="timer" data-count="all">00:00:00:00</b>'}</p></section>
           <section class="after" id="result" data-after hidden></section>
           <section class="ann">${brief(w, '', 'h2')}</section>
           <section class="sides">${[w.A, w.B].map((g) => `<div class="side"><h2 class="tall">${esc(g.name)}</h2><div data-side="${g.id}"></div>${ME.id() === g.id ? form(g) : ''}</div>`).join('')}</section>
           <section class="mfoot"><p>Hugot means a player pulled in from outside the guild. Each side can bring ${GUILD.HUGOT} at most.</p><button class="cta" type="button" data-discord>Copy for Discord</button></section>`;
+          const a2 = $('[data-after]', box), h2 = after(w); if (a2) { a2.dataset.h = h2; a2.innerHTML = h2; a2.hidden = !h2; } });   // the result part too, so what was typed there stays
         tick();
       }
-      $$('[data-side]', box).forEach((el) => { el.innerHTML = side(w, el.dataset.side === w.A.id ? w.A : w.B); });
+      $$('[data-side]', box).forEach((el) => { const h = side(w, el.dataset.side === w.A.id ? w.A : w.B); if (el._h !== h) { el._h = h; holdFocus(el, () => { el.innerHTML = h; }); } });
       const aft = $('[data-after]', box), html = after(w); if (aft && !aft.dataset.busy && aft.dataset.h !== html) { aft.dataset.h = html; keepTyped(aft, () => { aft.innerHTML = html; }); aft.hidden = !html; } // not redrawn while a leader is typing, unless something changed
       if (toResult && aft && html) { toResult = false; setTimeout(() => lenis.scrollTo(aft, { offset: -110 }), 300); } // the result part opens only once the war is known: go there now
       ScrollTrigger.refresh();

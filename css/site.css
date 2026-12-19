@@ -29,6 +29,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 img { display: block; max-width: 100%; }
 ul, ol { list-style: none; }
 :focus-visible { outline: 3px solid var(--orchid); outline-offset: 3px; }
+/* a cut-corner shape (clip-path) cuts the ring around it off: those get it inside, orchid then ink, so it shows on any colour */
+.step:focus-visible, .chips button:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--orchid), inset 0 0 0 6px var(--ink); }
 .tall { font-family: "Sofia XC", Impact, sans-serif; font-weight: 900; font-style: italic; text-transform: uppercase; line-height: 0.8; letter-spacing: -0.005em; }
 .mask { display: block; overflow: hidden; padding: 0.08em 0.12em 0.14em 0.06em; margin: -0.08em -0.12em -0.14em -0.06em; }
 .mask > span { display: block; will-change: transform; }
