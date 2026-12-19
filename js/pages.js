@@ -44,6 +44,14 @@ STORE.ready.then(function () {
     // latest news: opens by itself once per visit, after the first sign of life (never on top of a page nobody touched yet)
     const news = $('#news'); let seen = false; try { seen = sessionStorage.getItem('conquer-news'); } catch { /* fine */ }
     const show = () => UI.bulletin(news);
+    // its newest news post, when there is one, in place of the calendar (the same as on every guild's front page)
+    const ask = () => $('.more .ask', news), cal = ask() ? ask().outerHTML : ''; let was = cal;
+    const newest = () => {
+      const p = NEWS.list('conquer')[0], t = p ? String(p.text || '') : '', a = ask();
+      const h = p ? `<div class="ask"><h3 class="tall">${esc(p.title)}</h3><p>${esc(t.length > 180 ? t.slice(0, 177).trimEnd() + '...' : t)}</p><a class="cta bone" href="events#p-${esc(p.id)}">Read the news</a></div>` : cal;
+      if (a && h !== was) { was = h; a.outerHTML = h; }
+    };
+    newest(); document.addEventListener('store', newest);
     $('[data-news]').addEventListener('click', show);
     if (!seen && !STORE.justIn) UI.soon(() => { if (!UI.free()) return; try { sessionStorage.setItem('conquer-news', '1'); } catch { /* fine */ } show(); });
   }
@@ -171,6 +179,16 @@ STORE.ready.then(function () {
     };
     rows(); document.addEventListener('store', rows);
     if ($('.row')) gsap.from('.row', { x: -70, opacity: 0, duration: 0.8, ease: 'expo.out', stagger: 0.07, clearProps: 'transform,opacity', scrollTrigger: { trigger: '.rows', start: 'top 88%' } });
+  }
+
+  /* ───────── our news on News and events: our leader and officers post it, with the same parts as every guild's tab (UI.news) ───────── */
+  if (page === 'events') {
+    const D18 = Date.UTC(2026, 11, 18);
+    const draw = UI.news({ root: $('section.news'), team: 'conquer', art: ['siege', 'lykanos', 'tower', 'darkon', 'ankou'],
+      lead: () => 'Write a post for everyone who visits the site. CONQUER members get a notification. The newest comes first.',
+      notes: () => [{ at: D18, t: 'Schedule a guild war with us', x: 'Guild leaders can add their guild and pick a day on our calendar. Our leader confirms it with you first, then the war goes up on the front page for everyone to see.', a: ['war', 'Open the calendar'] },
+        { at: D18, t: 'Applications are open', x: 'We are taking new members of every class. Sign in with Discord, fill in the form, and an officer will message you. Still leveling? Apply anyway.', a: ['apply', 'Apply to CONQUER'] }] });
+    document.addEventListener('store', draw);
   }
 
   /* ───────── gallery ───────── */

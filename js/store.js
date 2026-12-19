@@ -5,7 +5,7 @@
 //   * it sends every change to the server, which decides whether that person may make it.
 // Every change is a promise for '' when it worked, or for a sentence to show when it did not.
 // Loaded before every other script, so the first answer is already on its way while the rest loads.
-const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE } = (() => {
+const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   const API = 'https://opegmfknzprpukrltjjd.supabase.co';
   // the site's public key: it opens nothing by itself, the database checks every request against the signed-in person
   const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9wZWdtZmtuenBycHVrcmx0ampkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MjkxNzMsImV4cCI6MjExMzEwNTE3M30.ZCSOOMnM5ds9-tYiM7wC5aywWfhS6aCkLjsJcHlQnQQ';
@@ -81,7 +81,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE } = (() => {
   /* ───────── the copy this visitor may see ───────── */
   const GID = /\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : null; // on a guild's page its long lists come along
   const WID = /\/match(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('w') || null : null; // on a war's page the line-ups of an older war come along
-  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [], card: null, notes: [] });
+  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [], card: null, notes: [], news: [] });
   const sigOf = (s) => JSON.stringify({ ...s, now: 0 });
   let snap = blank(), fresh = false, cur = null, next = null;
   const ping = () => document.dispatchEvent(new Event('store'));
@@ -178,8 +178,6 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE } = (() => {
     ask: (gid) => change('guild_ask', { p_gid: gid }),
     save: async (gid, d) => { let logo = ''; if (d.logo) { const up = await upload('logo', d.logo); if (up.bad) return up.bad; logo = up.url; } return change('guild_save', { p_gid: gid, p_leader: d.leader, p_about: d.about, p_logo: logo }); },
     look: async (gid, d) => { let banner = d.banner || ''; if (banner && typeof banner !== 'string') { const up = await upload('banner', banner); if (up.bad) return up.bad; banner = up.url; } return change('guild_look', { p_gid: gid, p_color: d.color || '', p_banner: banner }); },
-    put: (gid, kind, d) => change('guild_put', { p_gid: gid, p_kind: kind, p_item: d }),     // a news post
-    drop: (gid, kind, iid) => change('guild_drop', { p_gid: gid, p_kind: kind, p_iid: iid }),
     // its Photos tab (part 3, 19 December 2026): a photo wall like our Gallery page. Its accepted members, its leader and the officers its
     // leader named add photos (GALLERY.add with its id); only its leader and those officers remove them (GALLERY.drop)
     photos: (gid) => { const g = find(gid); return ((g && g.photos) || []).filter((p) => p.big && p.small).map(urls); },
@@ -271,6 +269,29 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE } = (() => {
     drop: async (id) => { const p = [...snap.gallery, ...snap.guilds.flatMap((g) => g.photos || [])].find((x) => x.id === id && x.big); const bad = await change('gallery_drop', { p_id: id }); if (!bad && p) { unload(PICS + p.big); unload(PICS + p.small); } return bad; },
   };
 
+  /* ───────── news posts (19 December 2026): CONQUER's News and events page ('conquer') and each guild's News and events tab (its id).
+     Its leader and officers post them, with a title, some text and, if they want, a picture of their own; everyone reads them, and its
+     members get a notification (the database makes it) ───────── */
+  const NEWS = {
+    list: (team) => ((!team || team === 'conquer' ? snap.news : (find(team) || {}).posts) || []).map((p) => (p.big && p.small ? urls(p) : p)), // newest first
+    can: (team) => { if (!team || team === 'conquer') return ME.boss(); const g = find(team); return !!g && !!g.helps && g.status === 'approved' && g.full === 'yes'; }, // may post and remove
+    // d: { title, text } and, for a picture, big and small (already made small enough to keep) with the big one's w and h. Answers '' or a sentence
+    add: async (team, d) => {
+      const nm = () => 'n-' + [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      const full = (r) => (r.bad === OFF || r.bad === SIGN ? r.bad : 'That picture could not be saved. If you already have many pictures here, remove one first.');
+      let big = '', small = '';
+      if (d.big && d.small) {
+        const a = await upload(nm(), d.big); if (a.bad) return full(a);
+        const b = await upload(nm(), d.small); if (b.bad) { unload(a.url); return full(b); }
+        big = pathOf(a.url); small = pathOf(b.url);
+      }
+      const bad = await change('news_add', { p_team: team || 'conquer', p_title: d.title, p_text: d.text, p_big: big, p_small: small, p_w: big ? d.w || 0 : 0, p_h: big ? d.h || 0 : 0 });
+      if (bad && big) { unload(PICS + big); unload(PICS + small); } return bad;
+    },
+    // takes it off the page, then its picture out of the storage (the server lets whoever removed it delete the files once it is off)
+    drop: async (id) => { const p = [...(snap.news || []), ...snap.guilds.flatMap((g) => g.posts || [])].find((x) => x.id === id && x.big); const bad = await change('news_drop', { p_id: id }); if (!bad && p) { unload(PICS + p.big); unload(PICS + p.small); } return bad; },
+  };
+
   /* ───────── notifications: what happened that this person should hear about (the database makes them, db/schema.sql section 5) ───────── */
   const NOTE = {
     list: () => (snap.notes || []).filter((n) => n.at <= Date.now()),   // a war's "report who won" comes a day early and shows from the war's start
@@ -289,5 +310,5 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE } = (() => {
     say: (text) => change('chat_say', { p_text: text }),
     drop: (cid) => change('chat_drop', { p_cid: cid }),
   };
-  return { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE };
+  return { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS };
 })();
