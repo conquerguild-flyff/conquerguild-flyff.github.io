@@ -15,7 +15,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   const OFF = 'No connection to the guild site right now. Check your internet and try again.';
   const OOPS = 'That did not work. Try again in a moment.';
   const SIGN = 'Sign in with Discord first.';
-  const SKEY = 'conquer-session', CKEY = 'conquer-snap';
+  const SKEY = 'conquer-session', CKEY = 'conquer-snap', AKEY = 'conquer-as';
+  const ASBAD = 'You are looking at the site as someone else, so nothing can be changed. Press "Back to me" first.';
   const ls = {
     get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
     set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* a private window: nothing is remembered, the site still works */ } },
@@ -49,11 +50,16 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     if (r.status >= 500 || r.status === 429) return null;
     out(); return false;
   });
+  // the developer (Alfred, 20 December 2026) may look at the site as another person sees it, in this tab only: { id } ('' = a visitor
+  // who is not signed in), or null. Only the database decides whether they may (public.snapshot_as); while it is on, nothing is sent
+  let AS = null; try { const a = JSON.parse(sessionStorage.getItem(AKEY)); AS = a && typeof a.id === 'string' && ses ? a : null; if (!AS) sessionStorage.removeItem(AKEY); } catch { AS = null; }
+  const LOOK = new Set(['snapshot_as', 'rev', 'dev_people']); // what may still be asked while looking as someone else: reading only
   const token = async () => { if (ses && ses.until - Date.now() < 90e3) await renew(); return ses ? ses.access_token : ''; };
 
   /* ───────── talking to the database ───────── */
   // one question. Answers { v } with what the server said, or { bad } with a sentence when it could not be asked
   const rpc = async (fn, args, plain, keep) => { // keep: it still arrives when the page changes right after (keepalive)
+    if (AS && !LOOK.has(fn)) return { bad: ASBAD };
     for (let i = 0; i < 2; i++) {
       const tok = plain ? '' : await token(); let r;
       try { r = await ask(`${API}/rest/v1/rpc/${fn}`, { method: 'POST', keepalive: !!keep, headers: { apikey: KEY, authorization: 'Bearer ' + (tok || KEY), 'content-type': 'application/json' }, body: JSON.stringify(args || {}) }); } catch { return { bad: OFF }; }
@@ -66,6 +72,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   // a picture into this person's own folder. name: 'logo', 'banner', 'me', or '' for one more photo. Answers { url } or { bad }
   const EXT = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/png': 'png' };
   const upload = async (name, file) => {
+    if (AS) return { bad: ASBAD };
     const tok = await token(), ext = file && EXT[file.type]; if (!tok) return { bad: SIGN };
     if (!ext || file.size > 690000) return { bad: 'That picture could not be saved. Try another one.' };
     const path = `${ses.uid}/${name || 'p-' + Math.random().toString(36).slice(2, 10)}.${ext}`; let r;
@@ -74,6 +81,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     return { url: `${PICS}${path}?v=${Date.now().toString(36)}` };
   };
   const unload = async (url) => { // takes a picture out of the storage again. Nothing depends on it working: a miss only leaves an unused file
+    if (AS) return;
     const path = String(url || '').startsWith(PICS) ? url.slice(PICS.length).split('?')[0] : '', tok = path && (await token()); if (!tok) return;
     try { await ask(`${API}/storage/v1/object/pics/${path}`, { method: 'DELETE', headers: { apikey: KEY, authorization: 'Bearer ' + tok } }, 10000); } catch { /* fine */ }
   };
@@ -85,9 +93,14 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   const sigOf = (s) => JSON.stringify({ ...s, now: 0 });
   let snap = blank(), fresh = false, cur = null, next = null;
   const ping = () => document.dispatchEvent(new Event('store'));
+  const unAs = () => { AS = null; try { sessionStorage.removeItem(AKEY); } catch { /* fine */ } };
   const fetchAll = async () => {
-    let r; try { r = await rpc('snapshot', { ...(GID ? { p_guild: GID } : {}), ...(WID ? { p_war: WID } : {}) }); } catch { return OOPS; } if (r.bad || !r.v || typeof r.v !== 'object') return r.bad || OOPS;
-    const was = sigOf(snap); snap = { ...blank(), ...r.v }; fresh = true; ls.set(CKEY, { uid: ses ? ses.uid : '', guild: GID, war: WID, at: Date.now(), data: snap });
+    if (AS && !ses) unAs(); // signed out (in another tab): back to an ordinary visitor
+    const wh = { ...(GID ? { p_guild: GID } : {}), ...(WID ? { p_war: WID } : {}) };
+    let r; try { r = await rpc(AS ? 'snapshot_as' : 'snapshot', AS ? { p_as: AS.id || null, ...wh } : wh); } catch { return OOPS; }
+    if (AS && !r.bad && typeof r.v === 'string') { note = r.v; unAs(); return fetchAll(); } // the database said no: their own view again, and why
+    if (r.bad || !r.v || typeof r.v !== 'object') return r.bad || OOPS;
+    const was = sigOf(snap); snap = { ...blank(), ...r.v }; fresh = true; if (!AS) ls.set(CKEY, { uid: ses ? ses.uid : '', guild: GID, war: WID, at: Date.now(), data: snap });
     if (sigOf(snap) !== was) ping(); return '';
   };
   // looks again. One at a time: whoever asks while one is on its way gets the one after it, so it is never older than their change
@@ -98,7 +111,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   };
   // the page may draw as soon as there is something to show: the copy from a moment ago, or the server's first answer
   // a copy made on another page has no long lists of this guild, and no line-ups of an older war: those pages wait for the server instead
-  const saved = ls.get(CKEY), mine = saved && saved.data && saved.uid === (ses ? ses.uid : '') && (!GID || saved.guild === GID) && (!WID || saved.war === WID || (saved.data.wars || []).some((w) => w.id === WID)) ? saved : null;
+  const saved = AS ? null : ls.get(CKEY), mine = saved && saved.data && saved.uid === (ses ? ses.uid : '') && (!GID || saved.guild === GID) && (!WID || saved.war === WID || (saved.data.wars || []).some((w) => w.id === WID)) ? saved : null;
   let ready, synced;
   if (mine && Date.now() - mine.at < 10 * 60e3 && !justIn) { snap = { ...blank(), ...mine.data }; synced = load(); ready = Promise.resolve(); }
   else { synced = load(); ready = Promise.race([synced, new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).then(() => { if (!fresh && mine) snap = { ...blank(), ...mine.data }; }); } // no answer in 4 seconds: an old copy is better than an empty page
@@ -119,6 +132,10 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   const STORE = {
     ready, synced: () => synced, fresh: () => fresh, load, justIn, PICS,
     watch: (on) => { fast = !!on; if (fast) look(); loop(); },
+    // the developer's switch: dev() may use it; as() is who the page shows now ({ id, name, dc, what }), or null for their own view
+    dev: () => !!snap.dev, as: () => (AS && snap.as) || null, asking: () => !!AS,
+    people: async () => { const r = await rpc('dev_people', {}); return r.bad ? { bad: r.bad } : Array.isArray(r.v) ? { list: r.v } : { bad: typeof r.v === 'string' ? r.v : OOPS }; },
+    seeAs: (id) => { try { if (id === null) sessionStorage.removeItem(AKEY); else sessionStorage.setItem(AKEY, JSON.stringify({ id })); } catch { return 'This browser does not let the site remember that. Try a normal window.'; } location.reload(); return ''; },
     note: () => { const n = note; note = null; return n; },
   };
 
@@ -136,11 +153,13 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   const find = (gid) => (gid === 'conquer' ? HOME : snap.guilds.find((g) => g.id === gid) || null);
   const myGuild = () => (snap.me === 'conquer' ? HOME : snap.guilds.find((g) => g.mine && (g.status === 'waiting' || g.status === 'approved')) || null);
   const signIn = async () => { // off to Discord, and back to this same page
+    if (AS) return ASBAD;
     let on = null; try { const r = await ask(`${API}/auth/v1/settings`, { headers: { apikey: KEY } }, 8000); if (r.ok) on = !!((await r.json()).external || {}).discord; } catch { /* no connection */ }
     if (on === null) return OFF; if (!on) return 'Discord sign-in is not switched on yet. Please try again a little later.';
     location.href = `${API}/auth/v1/authorize?provider=discord&redirect_to=${encodeURIComponent(location.origin + location.pathname + location.search)}`; return '';
   };
   const signOut = async () => {
+    if (AS) return ASBAD;
     const tok = ses && ses.access_token; out();
     if (tok) { try { await ask(`${API}/auth/v1/logout?scope=local`, { method: 'POST', headers: { apikey: KEY, authorization: 'Bearer ' + tok } }, 6000); } catch { /* signed out on this device either way */ } }
     await load(); return '';
@@ -298,6 +317,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     later: () => (snap.notes || []).some((n) => n.at > Date.now()),
     // read at once on this device (also in the copy the next page starts from), then told to the server
     read: async (ids) => {
+      if (AS) return '';
       const set = new Set(ids); let hit = false;
       snap.notes = (snap.notes || []).map((n) => (set.has(n.id) && !n.read ? ((hit = true), { ...n, read: true }) : n)); if (!hit) return '';
       const kept = ls.get(CKEY); if (kept && kept.data) { kept.data.notes = snap.notes; ls.set(CKEY, kept); } ping();

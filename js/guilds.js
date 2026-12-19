@@ -286,8 +286,48 @@ STORE.ready.then(function () {
   acct(); on(acct);
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-signin], [data-signout]'); if (!b) return; e.preventDefault();
-    busy(b, async () => { if ('signout' in b.dataset) { await ME.signOut(); toast('You are signed out.'); } else { const bad = await ME.signIn(); if (bad) toast(bad, true); } });
+    busy(b, async () => { if ('signout' in b.dataset) { const bad = await ME.signOut(); toast(bad || 'You are signed out.', !!bad); } else { const bad = await ME.signIn(); if (bad) toast(bad, true); } });
   });
+  /* ───────── the developer: see the site as someone else (Alfred, 20 December 2026) ───────── */
+  // Only on the account the database lists as the site's developer. The pages then show exactly what the chosen person sees, and
+  // nothing can be changed while they do (js/store.js sends no change). In this tab only: a new tab opens as the developer again.
+  let dev = null;
+  const devBar = () => {
+    const as = STORE.as(), show = STORE.dev() || STORE.asking();
+    document.body.classList.toggle('devas', !!as);
+    if (!show) { if (dev) { dev.remove(); dev = null; } return; }
+    if (!dev) {
+      document.body.insertAdjacentHTML('beforeend', '<aside class="devb" aria-label="Developer view"><section class="devp" id="devp" hidden><h2 class="tall">See the site as</h2>'
+        + '<p>The pages show exactly what this person sees: their menu, buttons, notifications and guild pages. Nothing can be changed while you look, and nothing is marked as read for them.</p>'
+        + '<label for="devs">Person</label><select id="devs"><option value="">Loading the list</option></select>'
+        + '<button class="cta small" type="button" data-devgo>Show the site as them</button><p class="said" role="status"></p></section>'
+        + '<div class="devline"><button class="devt" type="button" aria-expanded="false" aria-controls="devp"></button><button class="devme" type="button" data-devme hidden>Back to me</button></div></aside>');
+      dev = $('.devb');
+      const panel = $('.devp', dev), tog = $('.devt', dev), sel = $('#devs', dev), said = $('.said', dev);
+      let filled = false;
+      const fill = async () => {
+        const r = await STORE.people(); if (r.bad) { sel.innerHTML = '<option value="">The list did not load</option>'; said.textContent = r.bad; return; }
+        filled = true; said.textContent = '';
+        const cnt = {}; r.list.forEach((p) => { cnt[p.name] = (cnt[p.name] || 0) + 1; });
+        const groups = [['Not signed in', [{ id: 'v', label: 'A visitor (not signed in)' }]]];
+        r.list.forEach((p) => { const g = p.g || 'Signed in, not in a guild', o = { id: p.id, label: `${p.name}${cnt[p.name] > 1 && p.dc ? ` (${p.dc})` : ''}, ${p.what}` }, k = groups.find((x) => x[0] === g); if (k) k[1].push(o); else groups.push([g, [o]]); });
+        const cur = STORE.as(), now = cur ? cur.id || 'v' : '';
+        sel.innerHTML = '<option value="">Choose a person</option>' + groups.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map((o) => `<option value="${esc(o.id)}"${o.id === now ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</optgroup>`).join('');
+      };
+      const shut = (back) => { panel.hidden = true; tog.setAttribute('aria-expanded', 'false'); if (back) tog.focus({ preventScroll: true }); };
+      tog.addEventListener('click', () => { if (!panel.hidden) { shut(); return; } panel.hidden = false; tog.setAttribute('aria-expanded', 'true'); if (!filled) fill(); sel.focus({ preventScroll: true }); });
+      document.addEventListener('click', (e) => { if (dev && !panel.hidden && !dev.contains(e.target)) shut(); });
+      dev.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { e.stopPropagation(); shut(true); } });
+      $('[data-devgo]', dev).addEventListener('click', () => { const v = sel.value; if (!v) { said.textContent = 'Choose a person first.'; return; } const bad = STORE.seeAs(v === 'v' ? '' : v); if (bad) said.textContent = bad; });
+      $('[data-devme]', dev).addEventListener('click', () => { const bad = STORE.seeAs(null); if (bad) toast(bad, true); });
+    }
+    const tog = $('.devt', dev), back = $('.devme', dev);
+    const html = as ? `<span class="dvl">Seeing the site as </span><span class="dvs" aria-hidden="true">As </span><b>${esc(as.name)}</b><span class="vh">, </span><small>${esc(as.what)}<span class="dvn">. Nothing can be changed.</span></small>` : STORE.asking() ? 'Loading their view' : 'See the site as someone else';
+    if (tog.innerHTML !== html) tog.innerHTML = html;
+    back.hidden = !STORE.asking();
+  };
+  devBar(); on(devBar);
+
   // what the visitor should hear once the page is up: how the sign-in went, or that the server did not answer
   setTimeout(() => { const n = STORE.note(), u = ME.user(); if (n) toast(n, true); else if (STORE.justIn && u) toast(`Signed in as ${u.discord}.`); else if (STORE.justIn && STORE.fresh()) toast('You are signed in, but Discord did not tell us your username. Sign out and try once more.', true); }, 1200);
   STORE.synced().then(() => { if (!STORE.fresh()) setTimeout(() => toast('The guild site did not answer just now. This page fills in as soon as it does.', true), 1300); });
