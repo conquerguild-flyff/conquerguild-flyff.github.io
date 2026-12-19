@@ -400,7 +400,32 @@ select option { background: var(--deep); color: var(--pale); }
 article.post.words { border-left: 8px solid var(--gc, var(--violet)); padding-left: 22px; }
 article.post.words time { margin-top: 0; }
 .recent article.post.words { display: block; }
-.post .nrm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 14px; font-size: 15px; }
+/* a post's top line (20 December 2026): when, by whom, Edited, and for its leader and officers the three dots with Edit post and Delete post */
+.post .phead { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-top: 16px; }
+.post .phead time { margin-top: 0; }
+article.post.words .phead { margin-top: 0; }
+.post .edt { color: var(--haze); font-size: 15px; }
+.pmore { position: relative; margin: -10px 0 -10px auto; }
+.pmore .dots { width: 44px; height: 44px; display: grid; place-items: center; color: var(--pale); transition: background 0.2s; }
+.pmore .dots:hover, .pmore .dots[aria-expanded="true"] { background: var(--edge); }
+.pmore .dots svg { width: 22px; height: 22px; fill: currentColor; }
+.pmore .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 8; min-width: 200px; padding: 6px; background: var(--pale); color: var(--ink); box-shadow: 0 18px 50px rgba(4, 2, 8, 0.7); }
+.pmore .menu button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; font-weight: 600; text-align: left; white-space: nowrap; }
+.pmore .menu button:hover, .pmore .menu button:focus-visible { background: #e2d2fb; outline: none; box-shadow: inset 4px 0 0 var(--violet); }
+.pmore svg, .pact svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pmore .menu svg { width: 18px; height: 18px; flex: none; }
+/* under a post: Share (a phone's own share list, or the link copied on a computer) */
+.post .pbar { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 16px; padding-top: 6px; border-top: 1px solid var(--edge); }
+.post .pact { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 8px 16px 8px 12px; font-weight: 600; color: #ddd3ee; transition: background 0.2s, color 0.2s; }
+.post .pact:hover { background: var(--edge); color: #fff; }
+.post .pact svg { width: 19px; height: 19px; flex: none; }
+.nlist:focus { outline: none; }
+/* the pop-up of the three dots: Edit post, or Delete post? */
+.pop.npop { display: block; width: min(720px, 100%); padding: 0 30px 30px; }
+.npop > h2 { font-size: clamp(40px, 5vw, 64px); padding: 26px 70px 22px 0; }
+.npop .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+.npop .acts .cta { margin-top: 0; }
+.npop .said { margin: 0; }
 
 /* gallery */
 .wall { columns: 4; column-gap: calc(16 * var(--u) + 4px); padding: 0 var(--pad) calc(120 * var(--u)); }
@@ -677,6 +702,8 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
   .recent { padding-top: 64px; }
   .recent .post { grid-template-columns: 1fr; gap: 0; margin-top: 26px; }
   .recent .post time { margin-top: 16px; }
+  .pop.npop { padding: 0 var(--pad) 24px; }
+  .npop > h2 { padding: 22px 64px 18px 0; }
   .wall { columns: 2; column-gap: 10px; padding-bottom: 80px; }
   .wall button { margin-bottom: 10px; }
 

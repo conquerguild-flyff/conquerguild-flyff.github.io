@@ -326,6 +326,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     },
     // takes it off the page, then its picture out of the storage (the server lets whoever removed it delete the files once it is off)
     drop: async (id) => { const p = [...(snap.news || []), ...snap.guilds.flatMap((g) => g.posts || [])].find((x) => x.id === id && x.big); const bad = await change('news_drop', { p_id: id }); if (!bad && p) { unload(PICS + p.big); unload(PICS + p.small); } return bad; },
+    // corrects its title and text (20 December 2026: the three dots, Edit post); the picture stays. Answers '' or a sentence
+    edit: (id, title, text) => change('news_edit', { p_id: id, p_title: title, p_text: text }),
   };
 
   /* ───────── notifications: what happened that this person should hear about (the database makes them, db/schema.sql section 5) ───────── */

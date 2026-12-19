@@ -230,6 +230,35 @@ window.UI = (() => {
     return `<section class="recent"><h2 class="tall">${['Most recent', 'post/announcement'].map((t) => `<span class="mask"><span>${t}</span></span>`).join(' ')}</h2>`
       + `<article class="post${p.bigUrl ? '' : ' words'}">${p.bigUrl ? `<div class="ph own" data-cut>${postPic(p, '', true)}</div>` : ''}<div class="txt">${postWhen(p.at, p.by)}<h3 class="tall">${esc(p.title)}</h3><p>${esc(p.text)}</p><a class="textlink" href="${to}">All news and events</a></div></article></section>`;
   };
+  // the little drawings on a post's buttons (lines, no emoji)
+  const ICON = {
+    dots: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    bin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
+    share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>',
+  };
+  // the pop-up of a post's three dots (20 December 2026): Edit post (its title and text) or Delete post (asks first). One for the page,
+  // made when it is first needed; it works on whichever post opened it (_post)
+  let npop = null;
+  const newsPop = () => {
+    if (npop) return npop;
+    const v = document.createElement('div'); v.className = 'veil'; v.id = 'npop';
+    v.innerHTML = '<div class="pop npop" role="dialog" aria-modal="true" aria-labelledby="npop-t" data-lenis-prevent><button class="x" type="button" aria-label="Close">&times;</button><h2 class="tall" id="npop-t">Edit post</h2><div class="npb"></div></div>';
+    document.body.append(v); npop = v;
+    const say = (t) => { const s = $('.said', v); if (s) { s.hidden = !t; s.textContent = t; } };
+    v.addEventListener('click', (e) => {
+      if (e.target === v || e.target.closest('.x, [data-close]')) { popClose(v); return; }
+      const y = e.target.closest('[data-yes]'), x = v._post; if (!y || !x) return;
+      busy(y, async () => { const bad = await NEWS.drop(x.id); if (bad) { say(bad); return; } v.dataset.back = '.nlist'; popClose(v); toast('Post deleted.'); });
+    });
+    v.addEventListener('submit', (e) => {
+      e.preventDefault(); const f = e.target, x = v._post; if (!x) return;
+      const t = $('#ne1', f).value.trim(), b = $('#ne2', f).value.trim();
+      if (!t || !b) { say('A post needs a title and some text.'); $(t ? '#ne2' : '#ne1', f).focus(); return; }
+      busy($('[type=submit]', f), async () => { const bad = await NEWS.edit(x.id, t, b); if (bad) { say(bad); return; } popClose(v); toast('Post updated.'); });
+    });
+    return v;
+  };
   // the form, for a page that writes it into its own HTML (a guild's tab: what was typed stays when the tab is built again)
   const newsForm = '<form class="f nform" novalidate hidden><p class="lead2"></p><div><label class="q" for="n1">Title</label><input id="n1" type="text" maxlength="60" autocomplete="off"></div><div><label class="q" for="n2">Text</label><textarea id="n2" rows="4" maxlength="1000"></textarea></div><div><label class="q" for="n3">Picture</label><input id="n3" type="file" accept="image/*"><p class="hint">You can leave it out: the post is then text only.</p></div><button class="cta" type="submit">Post it</button><p class="said nsaid" role="status" hidden></p></form>';
   const news = (o) => {
@@ -237,22 +266,50 @@ window.UI = (() => {
     let list = $('.nlist', root); if (!list) { list = document.createElement('div'); list.className = 'nlist'; root.append(list); }
     if (!$('.nform', root)) list.insertAdjacentHTML('beforebegin', newsForm);
     const form = $('.nform', root), lead = $('.lead2', form), said = $('.nsaid', form), file = $('#n3', form), born = performance.now();
-    let sig = '', seen = null, jumped = false, tell = 0;
+    let sig = '', seen = null, jumped = false, tell = 0, menuAt = '';   // menuAt: the post whose three dots are open
+    list.tabIndex = -1;   // where the keyboard goes after a post is deleted
     const say = (t, bad) => { clearTimeout(tell); said.hidden = !t; said.textContent = t; said.classList.toggle('bad', !!bad); if (t && !bad) tell = setTimeout(() => { said.hidden = true; }, 6000); };
-    // a post without a picture of its own is text only; the two notes keep their game pictures
+    // a post without a picture of its own is text only; the two notes keep their game pictures. Beside a post's date its leader and officers
+    // get three dots with Edit post and Delete post, and under it everyone gets Share (Alfred, 2026-12-20: "make a 3 dot button for edit
+    // delete just like how facebook post are made"). Each button has an id, so the keyboard keeps its place when the posts are drawn again
+    const dots = (id) => `<div class="pmore"><button class="dots" type="button" id="pm-${id}" data-dots aria-haspopup="true" aria-expanded="false" aria-controls="pmenu-${id}" aria-label="Post options">${ICON.dots}</button>`
+      + `<div class="menu" id="pmenu-${id}" role="menu" aria-label="Post options" hidden><button type="button" role="menuitem" id="pe-${id}" data-edit>${ICON.pen}Edit post</button><button type="button" role="menuitem" id="pd-${id}" data-del>${ICON.bin}Delete post</button></div></div>`;
     const art = (it, big, can) => `<article class="post${it.p || !it.id ? '' : ' words'}"${it.id ? ` id="p-${esc(it.id)}"` : ''}>${it.p || !it.id ? `<div class="ph${it.p ? ' own' : ''}" data-cut${big ? '' : '="0.1"'}>${postPic(it.p, it.k, big)}</div>` : ''}`
-      + (it.at ? postWhen(it.at, it.by) : '')
+      + (it.at ? `<div class="phead">${postWhen(it.at, it.by)}${it.ed ? '<span class="edt">Edited</span>' : ''}${it.id && can ? dots(esc(it.id)) : ''}</div>` : '')
       + `<h3 class="tall">${esc(it.t)}</h3><p>${esc(it.x)}</p>${it.a ? `<a class="textlink" href="${it.a[0]}">${esc(it.a[1])}</a>` : ''}`
-      + (it.id && can ? '<div class="nrm"><button class="textlink" type="button" data-rm>Remove this post</button><button class="cta small dark" type="button" data-sure hidden>Yes, remove it</button><button class="textlink" type="button" data-keep hidden>Keep it</button></div>' : '') + '</article>';
+      + (it.id ? `<div class="pbar"><button class="pact" type="button" id="ps-${esc(it.id)}" data-share>${ICON.share}<span>Share</span></button></div>` : '') + '</article>';
+    const menuOf = (id) => { const a = document.getElementById('p-' + id); return a && list.contains(a) ? $('.menu', a) : null; };
+    const show = (m, on) => { m.hidden = !on; const d = $('[data-dots]', m.parentElement); if (d) d.setAttribute('aria-expanded', String(on)); };
+    const shut = (back) => { const m = menuAt && menuOf(menuAt); menuAt = ''; if (!m) return; show(m, false); if (back) $('[data-dots]', m.parentElement).focus({ preventScroll: true }); };
+    // Edit post: the pop-up with its title and text, as on Facebook. Delete post: the same pop-up asks first
+    const pop = (id, kind) => {
+      const p = NEWS.list(o.team).find((x) => x.id === id); if (!p) return;
+      const v = newsPop(), box = $('.npb', v);
+      $('#npop-t', v).textContent = kind === 'edit' ? 'Edit post' : 'Delete post?';
+      box.innerHTML = kind === 'edit'
+        ? `<form class="f" novalidate><div><label class="q" for="ne1">Title</label><input id="ne1" type="text" maxlength="60" autocomplete="off"></div><div><label class="q" for="ne2">Text</label><textarea id="ne2" rows="8" maxlength="1000"></textarea></div>${p.bigUrl ? '<p class="hint">The picture stays as it is. To change the picture, delete the post and post it again.</p>' : ''}<div class="acts"><button class="cta" type="submit">Save changes</button><button class="textlink" type="button" data-close>Cancel</button></div><p class="said bad" role="alert" hidden></p></form>`
+        : `<div class="f"><p class="lead2">"${esc(p.title)}" comes off the page for everyone${p.bigUrl ? ', with its picture' : ''}. This can not be undone.</p><div class="acts"><button class="cta" type="button" data-yes>Delete post</button><button class="textlink" type="button" data-close>Cancel</button></div><p class="said bad" role="alert" hidden></p></div>`;
+      if (kind === 'edit') { $('#ne1', box).value = p.title; $('#ne2', box).value = p.text; }
+      v._post = { id, kind }; v.dataset.back = '#pm-' + CSS.escape(id);
+      popOpen(v); $(kind === 'edit' ? '#ne1' : '[data-close]', box).focus({ preventScroll: true });
+    };
+    // Share: a phone opens its own list (Messenger, Discord, ...); a computer copies the post's link, and the button says so for a moment
+    const share = async (b, id) => {
+      const p = NEWS.list(o.team).find((x) => x.id === id); if (!p) return;
+      const url = new URL(`${o.team === 'conquer' ? 'events' : `guild?g=${encodeURIComponent(o.team)}&tab=news`}#p-${id}`, location.href).href;
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: p.title, url }); } catch { /* closed without sharing */ } return; }
+      let ok = true; try { await navigator.clipboard.writeText(url); } catch { const t = document.createElement('textarea'); t.value = url; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); }
+      const s = $('span', b); if (!s) return; s.textContent = ok ? 'Link copied' : 'Could not copy the link'; clearTimeout(b._t); b._t = setTimeout(() => { s.textContent = 'Share'; }, 2000);
+    };
     const draw = () => {
       if (!root.isConnected) return;
-      const can = NEWS.can(o.team), posts = NEWS.list(o.team), notes = o.notes(), now = JSON.stringify([posts.map((p) => [p.id, p.big, p.by]), can, notes]);
+      const can = NEWS.can(o.team), posts = NEWS.list(o.team), notes = o.notes(), now = JSON.stringify([posts.map((p) => [p.id, p.big, p.by, p.title, p.text, p.edited || 0]), can, notes]);
       form.hidden = !can; if (can) lead.textContent = o.lead();
       if (now === sig) return; sig = now;
       const pics = newsArt(o.team);
-      const items = [...posts.map((p) => ({ id: p.id, at: p.at, by: p.by, t: p.title, x: p.text, p: p.bigUrl ? p : null })), ...notes.map((x, i) => ({ ...x, k: pics[i] }))];
+      const items = [...posts.map((p) => ({ id: p.id, at: p.at, by: p.by, t: p.title, x: p.text, p: p.bigUrl ? p : null, ed: !!p.edited })), ...notes.map((x, i) => ({ ...x, k: pics[i] }))];
       let h = ''; for (let i = 0; i < items.length; i += 2) h += `<div class="grid">${art(items[i], true, can)}${items[i + 1] ? `<div class="side">${art(items[i + 1], false, can)}</div>` : ''}</div>`;
-      list.innerHTML = h;
+      holdFocus(list, () => { list.innerHTML = h; const m = menuAt && menuOf(menuAt); if (m) show(m, true); else menuAt = ''; });   // an open menu stays open
       if (seen) $$('.post[id]', list).forEach((a) => { if (!seen.has(a.id)) gsap.from(a, { y: 50, opacity: 0, duration: 0.9, ease: 'expo.out', clearProps: 'transform,opacity' }); }); // a post that just came
       seen = new Set(posts.map((p) => 'p-' + p.id));
       // came from a notification: to that post, once it is there (only right after the page opened)
@@ -260,11 +317,20 @@ window.UI = (() => {
       ScrollTrigger.refresh();
     };
     list.addEventListener('click', (e) => {
-      const b = e.target.closest('button'), box = b && b.closest('.nrm'), a = box && box.closest('.post'); if (!a) return;
-      const sure = (on) => { $('[data-rm]', box).hidden = on; $('[data-sure]', box).hidden = !on; $('[data-keep]', box).hidden = !on; };
-      if ('rm' in b.dataset) { sure(true); $('[data-keep]', box).focus(); }
-      if ('keep' in b.dataset) { sure(false); $('[data-rm]', box).focus(); }
-      if ('sure' in b.dataset) busy(b, async () => { const bad = await NEWS.drop(a.id.slice(2)); toast(bad || 'Post removed.', !!bad); });
+      const b = e.target.closest('button'), a = b && b.closest('.post[id]'); if (!a) return; const id = a.id.slice(2);
+      if ('dots' in b.dataset) { const was = menuAt === id; shut(); const m = !was && menuOf(id); if (m) { show(m, true); menuAt = id; $('button', m).focus({ preventScroll: true }); } return; }
+      if ('edit' in b.dataset || 'del' in b.dataset) { shut(true); pop(id, 'edit' in b.dataset ? 'edit' : 'del'); return; }   // (the keyboard is back on the dots first: the pop-up returns there)
+      if ('share' in b.dataset) share(b, id);
+    });
+    const away = (e) => { if (!root.isConnected) { document.removeEventListener('click', away); return; } if (menuAt && !e.target.closest('.pmore')) shut(); };
+    document.addEventListener('click', away);   // a click anywhere else closes the menu (a guild's tab built anew lets go of the old one)
+    list.addEventListener('keydown', (e) => {   // Escape closes it, the arrow keys go up and down it, Tab leaves it
+      const m = menuAt && menuOf(menuAt); if (!m) return;
+      if (e.key === 'Escape') { e.stopPropagation(); shut(true); return; }
+      if (!m.contains(e.target)) return;
+      if (e.key === 'Tab') { shut(); return; }
+      const l = $$('button', m), i = l.indexOf(e.target), j = { ArrowDown: i + 1, ArrowUp: i - 1 + l.length, Home: 0, End: l.length - 1 }[e.key];
+      if (j !== undefined) { e.preventDefault(); l[j % l.length].focus(); }
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault(); const t = $('#n1', form), x = $('#n2', form), f = file.files[0];
