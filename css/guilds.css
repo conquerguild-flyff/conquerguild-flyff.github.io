@@ -582,3 +582,32 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
   .belled .nav .r { gap: 6px; }
   .belled .nav .cta.small { padding-left: 22px; padding-right: 22px; }
 }
+
+/* a guild's front page (19 December 2026): CONQUER's front page, in the guild's own colour and banner (a guild with the full page) */
+.head.ghead.big { --hero-h: clamp(560px, calc(100svh - 120px), 1040px); --hu: min(var(--u), calc(var(--hero-h) / 880)); height: var(--hero-h); --cs: calc(230 * var(--u)); }
+.ghead.big .count { top: max(112px, calc(128 * var(--hu))); left: var(--pad); }
+.ghead.big .id h1 { font-size: min(calc(330 * var(--hu)), calc((100vw - 2 * var(--pad) - 270 * var(--u)) / (var(--n) * 0.48))); }
+.gbody.gfront { padding: 0 0 calc(40 * var(--u)); }
+.gfront > .gpad { padding: calc(44 * var(--u)) var(--pad) 0; }
+.gfront > .gpad:empty { display: none; }
+.gfront .strip { margin-top: calc(44 * var(--u)); }
+.gfront .strip b { overflow-wrap: anywhere; }
+.gfront .about { padding-top: calc(110 * var(--u)); }
+.gfront .flood { background: var(--gw, var(--violet)); }
+.gfront .flood .shot::after { background: var(--gc); }
+.gfront .join { background: color-mix(in srgb, var(--gc) 24%, #0d0619); }
+.gfront .join li { border-top-color: var(--gc); }
+.gfront .join li::before { color: var(--gc); }
+.gfront > #edit { padding-top: calc(30 * var(--u)); }
+.gnews .bout { background: var(--gw, var(--violet)); }
+.gnews .bout::before { background: rgba(10, 4, 20, 0.28); }
+.gnews .bout .cr.sh { --cs: 170px; justify-self: center; grid-row: 1 / 5; }
+@media (max-width: 767px) {
+  .head.ghead.big { height: min(150vw, calc(100svh - 60px)); --cs: 25vw; }
+  .ghead.big .count { top: 118px; }
+  .head.ghead.big h1 { font-size: min(26vw, calc((100vw - 2 * var(--pad)) / (var(--n) * 0.48))); }
+  .gfront > .gpad { padding: 28px var(--pad) 0; }
+  .gfront .strip { margin-top: 28px; }
+  .gfront .about { padding-top: 64px; }
+  .gnews .bout .cr.sh { --cs: 28vw; grid-row: 1 / 4; }
+}

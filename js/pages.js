@@ -7,10 +7,8 @@ STORE.ready.then(function () {
   const params = new URLSearchParams(location.search);
 
   const { fig, icon } = VIEWS; // the class art and the small class icons (js/views.js)
-  const fitN = (m) => m.name.length + String(m.level).length + 1; // letters a card heading has to fit on one line: the styles make a long one smaller
+  const { fitN, face, jobName, mate } = UI; // a card heading's letters, their own picture or the class art, the class name, a card on a front page
   const fitNames = UI.fit; // and the exact fit, for names made of the widest letters or of another alphabet
-  const face = (m, lazy = true) => (m.photo ? `<img class="own" src="${esc(m.photo)}" alt="Character picture of ${esc(m.name || 'this player')}"${lazy ? ' loading="lazy"' : ''}>` : fig(m.job, lazy)); // their own picture, or the class art
-  const jobName = (m) => (jobs[m.job] || jobs.vagrant).name;
   const swap = (panel, id) => { // the new character cuts in over the old one
     const figs = $$('.fig', panel), old = figs[figs.length - 1]; if (old && old.dataset.id === id) return;
     $$('.fig', panel).slice(0, -1).forEach((n) => n.remove());
@@ -25,33 +23,17 @@ STORE.ready.then(function () {
 
   /* ───────── guild war announcement: front page, pop-up and events page ───────── */
   const { name, warCard, crest, todo } = UI;
-  const link = (w) => `match?w=${w.id}`, n = (w, g) => WAR.players(w, g.id).length;
-  // a war's result for the news: who won, and the MVP each side named (MVP: Midknightsnack for CONQUER, Esil for DEFIANT)
-  const mvp = (w) => { const l = [w.A, w.B].filter((g) => WAR.mvpOf(w, g.id)).map((g) => `${esc(WAR.mvpOf(w, g.id))} for ${esc(g.name)}`); return l.length ? `MVP: ${l.join(', ')}` : ''; };
-  const last = (r) => `Latest result: ${esc(r.title)}, ${esc(WAR.told(r))}.${mvp(r) ? ` ${mvp(r)}.` : ''}`;
-  // w: the next war that is not over yet (on: it has started); r: the newest result, shown until a newer one replaces it. Once a war's result is in, it is news, not "on".
-  const VIEW = {
-    hero: (w, on, r) => (w ? `<span>${on ? 'Guild war today' : 'Next guild war in'}</span>${on ? '<b>It has started</b>' : '<b role="timer" data-count="all">00:00:00:00</b>'}<a class="vsl" href="${link(w)}">${esc(w.title)}</a><span>${WAR.when(w.at)}</span>`
-      : r ? `<span>Latest guild war, ${WAR.date(r.at)}</span><b>${esc(WAR.told(r))}</b><a class="vsl" href="${link(r)}">${esc(r.title)}</a>${mvp(r) ? `<span>${mvp(r)}</span>` : ''}` : '<span>Guild war</span><b>No date yet</b><span>Is your guild up for it?</span>'),
-    front: (w, on, r) => (w ? `<div class="vs">${name(w.A.name)}<i class="tall">vs</i>${name(w.B.name)}</div><p class="on">${WAR.date(w.at)}</p>${UI.brief(w)}<a class="whos" href="${link(w)}">${w.B.foe ? `${n(w, w.A)} from ${esc(w.A.name)} so far` : `${n(w, w.A)} against ${n(w, w.B)} so far`}. See who plays</a>`
-      : r ? `<div class="vs">${name(r.A.name)}<i class="tall">vs</i>${name(r.B.name)}</div><p class="on">${esc(WAR.told(r))}, ${WAR.date(r.at)}</p><dl class="brief">${[r.A, r.B].map((g) => `<div><dt>MVP of ${esc(g.name)}</dt><dd>${esc(WAR.mvpOf(r, g.id) || 'Not named')}</dd></div>`).join('')}</dl><a class="whos" href="${link(r)}">See the war</a>` : '<p class="on">No guild war on the calendar right now.</p>'),
-    also: (w, on, r) => { const l = WAR.others().slice(0, 3); return (w && r ? `<p class="alsot">Latest result</p><ul><li><a href="${link(r)}"><b>${esc(r.title)}</b>${esc(WAR.told(r))}${mvp(r) ? `. ${mvp(r)}` : ''}</a></li></ul>` : '') + (l.length ? `<p class="alsot">Also coming up</p><ul>${l.map((x) => `<li><a href="${link(x)}"><b>${esc(x.title)}</b>${WAR.date(x.at, { weekday: 'short', month: 'short', day: 'numeric' })}, ${WAR.clock(x.at)}</a></li>`).join('')}</ul>` : ''); },
-    pop: (w, on, r) => (w ? `<img src="img/logo-l.webp" alt="CONQUER" width="625" height="640"><p class="up">${on ? 'Guild war today' : 'Upcoming guild war'}</p>${w.home ? '<i class="tall">vs</i>' : ''}<div class="foe">${name(w.home ? w.B.name : w.title)}</div><p class="on">${WAR.when(w.at)}</p>${r ? `<p class="on last">${last(r)}</p>` : ''}`
-      : r ? `<img src="img/logo-l.webp" alt="CONQUER" width="625" height="640"><p class="up">Guild war result</p>${r.home ? '<i class="tall">vs</i>' : ''}<div class="foe">${name(r.home ? r.B.name : r.title)}</div><p class="on">${esc(WAR.told(r))}, ${WAR.date(r.at)}.${mvp(r) ? `<br>${mvp(r)}.` : ''}</p>`
-      : '<img src="img/logo-l.webp" alt="CONQUER" width="625" height="640"><p class="up">No guild war yet</p><i class="tall">vs</i><div class="foe"><b class="tall" style="--n:10">Your guild</b></div><p class="on">Want to be the next one?</p>'),
-    big: (w, on, r) => (w ? `<div class="units">${['days', 'hours', 'minutes', 'seconds'].map((u, i) => `<div><b data-count="${i}">00</b><span>${u}</span></div>`).join('')}</div><p class="say">${on ? 'The guild war is today:' : 'until the next guild war:'} ${esc(w.title)}, ${WAR.when(w.at)}.${r ? `<span class="last">${last(r)} <a class="textlink" href="${link(r)}">See the war</a></span>` : ''}</p>`
-      : r ? `<div class="res"><h2 class="tall" style="--n:${Math.max(7, WAR.told(r).length)}">${esc(WAR.told(r))}</h2></div><p class="say">${esc(r.title)}, ${WAR.date(r.at)}.${mvp(r) ? `<br>${mvp(r)}.` : ''}<br><a class="cta dark" href="${link(r)}">See the war</a></p>`
-      : '<h2 class="tall">No war yet</h2><p class="say">Is your guild up for it?<br><a class="cta dark" href="war">Schedule a guild war</a></p>'),
-  };
+  const link = (w) => `match?w=${w.id}`;
+  const VIEW = UI.warViews({ us: 'conquer', logo: () => '<img src="img/logo-l.webp" alt="CONQUER" width="625" height="640">', others: WAR.others });
   const paintWars = () => { const w = WAR.next(), on = w && w.at <= Date.now(), r = WAR.latest(); $$('[data-war]').forEach((el) => { el.innerHTML = VIEW[el.dataset.war](w, on, r); }); if (!on) tick(); };
   paintWars(); document.addEventListener('store', paintWars);
 
   /* ───────── home ───────── */
   if (page === 'home') {
-    const sec = $('.crew'), crew = $('[data-crew]'), TINT = ['deep', 'orchid', 'violet'];
+    const sec = $('.crew'), crew = $('[data-crew]');
     const officers = () => { // our leader and officers, once they have their own card; the section waits until then
       const l = TEAM.officers(), all = TEAM.list().length, rest = all - l.length, was = sec.hidden; sec.hidden = !l.length;
-      crew.innerHTML = l.map((m, i) => `<a class="mate${m.role === 'leader' && !i ? ' boss' : ''}" href="members?m=${m.id}"><div class="panel ${i ? TINT[i % 3] : 'violet'}">${face(m)}<span class="rank">${m.rank}</span></div><h3 class="tall" style="--n:${fitN(m)}">${esc(m.name)} <span>${m.level}</span></h3><p>${jobName(m)}</p></a>`).join('') + `<div class="rest">${rest ? `<p class="tall">And ${rest} more</p>` : ''}<a class="cta" href="members">See all members</a></div>`;
+      crew.innerHTML = l.map((m, i) => mate(m, i, `members?m=${m.id}`)).join('') + `<div class="rest">${rest ? `<p class="tall">And ${rest} more</p>` : ''}<a class="cta" href="members">See all members</a></div>`;
       fitNames();
       $('[data-total]').textContent = all ? `${all} ${all === 1 ? 'member' : 'members'}, every class welcome` : 'Every class welcome';
       if (was !== sec.hidden) ScrollTrigger.refresh();
@@ -61,16 +43,9 @@ STORE.ready.then(function () {
 
     // latest news: opens by itself once per visit, after the first sign of life (never on top of a page nobody touched yet)
     const news = $('#news'); let seen = false; try { seen = sessionStorage.getItem('conquer-news'); } catch { /* fine */ }
-    const show = () => { popOpen(news); const box = $('.pop', news); box.tabIndex = -1; box.focus({ preventScroll: true }); gsap.from($$('.bout > *, .more > *', news), { y: 36, opacity: 0, duration: 0.7, ease: 'expo.out', stagger: 0.07, delay: 0.15, clearProps: 'transform,opacity' }); };
+    const show = () => UI.bulletin(news);
     $('[data-news]').addEventListener('click', show);
-    if (!seen && !STORE.justIn) {
-      const born = performance.now(), kinds = ['pointermove', 'wheel', 'touchend', 'keydown', 'scroll']; let due = false;
-      const wake = () => {
-        if (due) return; due = true; kinds.forEach((k) => window.removeEventListener(k, wake));
-        setTimeout(() => { if ($('.veil.on') || $('.sheet.on') || !$('.gate.open') || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return; try { sessionStorage.setItem('conquer-news', '1'); } catch { /* fine */ } show(); }, Math.max(500, 2600 - (performance.now() - born)));
-      };
-      kinds.forEach((k) => window.addEventListener(k, wake, { passive: true }));
-    }
+    if (!seen && !STORE.justIn) UI.soon(() => { if (!UI.free()) return; try { sessionStorage.setItem('conquer-news', '1'); } catch { /* fine */ } show(); });
   }
 
   /* ───────── members: CONQUER's Members page, and the Members tab of every other guild's page (the same parts, since 19 December 2026) ───────── */
