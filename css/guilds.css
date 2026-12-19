@@ -653,3 +653,38 @@ body.devas::after { content: ""; position: fixed; inset: 0; z-index: 120; border
   .devt .dvs { display: inline; }
   .devp { position: fixed; left: 8px; right: 8px; bottom: 70px; width: auto; }
 }
+
+/* a guild's page: instead of CONQUER's menu links, one link back to CONQUER's front page (the logo in the middle is the guild's own),
+   and its leader's Edit my page button at the end of the tab bar opens the pop-up with the page details, Officers and Own look
+   (Alfred, 20 December 2026) */
+.nav .l .home { display: none; }
+.nav.gnav .l > a { display: none; }
+.nav.gnav .l > a.home { display: block; }
+.sheet.gnav > a:not(.home) { display: none; }
+.sheet.gnav > a.home { font-size: 12vw; }
+.gedit-b { flex: none; margin-left: auto; position: sticky; right: 0; display: flex; align-items: center; gap: 8px; padding: 11px 24px 11px 20px; font-weight: 700; color: var(--pale); background: var(--night); box-shadow: inset 0 0 0 2px var(--gc); transition: background 0.2s, color 0.2s; }
+.gedit-b svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.gedit-b:hover, .gedit-b:focus-visible { background: var(--gc); color: var(--gi); }
+.pop.gedit { display: block; width: min(940px, 100%); padding-bottom: 34px; }
+.gedit > h2 { font-size: clamp(46px, 6vw, 76px); padding: 26px 80px 0 30px; }
+.gedb { padding: 0 30px; }
+.gedit .more1 { margin-top: 38px; }
+.gedit .more1:first-child { margin-top: 18px; }
+.gedit .gh { font-size: clamp(32px, 3.4vw, 44px); margin: 0 0 14px; }
+.gedit .lead2 { font-size: 17px; }
+.gedit .scn { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gedit .lockl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.oflist { display: grid; gap: 8px; margin-top: 16px; }
+.oflist li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 10px 10px 16px; background: var(--night); }
+.oflist li.off { box-shadow: inset 6px 0 0 var(--gc); }
+.oflist b { display: block; font-size: 18px; overflow-wrap: anywhere; }
+.oflist small { display: block; color: var(--haze); font-size: 14.5px; }
+.oflist .cta { flex: none; }
+@media (max-width: 767px) {
+  .gedit-b { padding: 10px 16px 10px 14px; font-size: 15px; }
+  .gedit > h2 { font-size: 15vw; padding: 20px 70px 0 var(--pad); }
+  .gedb { padding: 0 var(--pad); }
+  .gedit .scn { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gedit .lockl { grid-template-columns: 1fr; }
+  .oflist li { flex-wrap: wrap; }
+}

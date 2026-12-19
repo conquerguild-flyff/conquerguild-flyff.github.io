@@ -394,6 +394,10 @@ select option { background: var(--deep); color: var(--pale); }
 .recent .post time { margin-top: 0; }
 .recent .post p { white-space: pre-line; }
 .recent .post .textlink { display: inline-block; margin-top: 14px; }
+/* a post without a picture of its own is text only (20 December 2026): a bar in the guild's colour beside it, as on the older guild posts */
+article.post.words { border-left: 8px solid var(--gc, var(--violet)); padding-left: 22px; }
+article.post.words time { margin-top: 0; }
+.recent article.post.words { display: block; }
 .post .nrm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 14px; font-size: 15px; }
 
 /* gallery */

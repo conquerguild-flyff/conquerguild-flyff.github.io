@@ -129,7 +129,7 @@ STORE.ready.then(function () {
   /* pop-outs: Escape, backdrop and the X all close; focus goes back to what opened it */
   let opener = null;
   window.popOpen = (v) => { opener = document.activeElement; v.classList.add('on'); lenis.stop(); const f = $('.x', v); f && f.focus({ preventScroll: true }); };
-  window.popClose = (v) => { v.classList.remove('on'); lenis.start(); if (opener && opener.isConnected) opener.focus({ preventScroll: true }); };
+  window.popClose = (v) => { v.classList.remove('on'); lenis.start(); const b = opener && opener.isConnected ? opener : v.dataset.back && document.querySelector(v.dataset.back); if (b) b.focus({ preventScroll: true }); };
   $$('.veil').forEach((v) => v.addEventListener('click', (e) => { if (e.target === v || e.target.closest('.x')) window.popClose(v); }));
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') $$('.veil.on').forEach(window.popClose);

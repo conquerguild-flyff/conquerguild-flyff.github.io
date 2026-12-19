@@ -204,7 +204,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     apply: (gid, d) => change('guild_apply', { p_gid: gid, p_item: d }),
     // applications to a guild: its leader and the officers its leader named answer them (the server sends them to those people only)
     take: (gid, iid, ok) => change('guild_take', { p_gid: gid, p_iid: iid, p_ok: !!ok }),       // accepted: onto that guild's Members tab
-    officer: (gid, dc, add) => change('guild_officer', { p_gid: gid, p_name: dc, p_add: !!add }), // the leader names an officer by Discord name, or takes one off
+    officer: (gid, pid, add) => change('guild_officer', { p_gid: gid, p_pid: pid, p_add: !!add }), // the leader makes one of its accepted members an officer, or a member again
   };
 
   /* ───────── CONQUER's own players: apply, get accepted, then put up your own picture (TEAM.edit and TEAM.photo also work on a card in another guild) ───────── */
