@@ -19,7 +19,7 @@
 <link rel="icon" href="img/icon.png">
 <link rel="preconnect" href="https://opegmfknzprpukrltjjd.supabase.co" crossorigin>
 <link rel="stylesheet" href="css/site.css?v=78f71143">
-<link rel="stylesheet" href="css/guilds.css?v=4d4e61f5">
+<link rel="stylesheet" href="css/guilds.css?v=091fab11">
 <noscript><style>.gate{display:none}html .lbs:not(.on)>:not([data-table]){display:block}</style></noscript>
 </head>
 <body data-page="guild">
@@ -37,6 +37,39 @@
 <nav class="gtabs" aria-label="Guild page"></nav>
 <p class="said gsay" role="status" hidden></p>
 <section class="gbody"></section>
+<template id="applyT"><section class="apply nodc">
+  <div class="dcfirst">
+    <h2 class="tall">Sign in with Discord first</h2>
+    <p>To apply to <span data-gn>this guild</span>, you sign in with your Discord account. It is one click, and there is no new password to make.</p>
+    <ul>
+      <li><b>Your application is really yours</b>Nobody else can apply under your name.</li>
+      <li><b>You can come back for the answer</b>Sign in again on any device and this tab shows where your application stands.</li>
+      <li><b>Your card stays yours</b>Once you are accepted, only you can put your character picture on it.</li>
+    </ul>
+    <p>Discord shows you what it shares with us before you agree: your username, your profile picture and your email address. We never see your password or your messages, and your email is never shown on this site.</p>
+    <button class="cta" type="button" data-signin>Sign in with Discord</button>
+    <p class="hint">No Discord account yet? <a class="textlink" href="https://discord.com/register" target="_blank" rel="noopener">Make one for free</a>, then come back here.</p>
+  </div>
+  <form novalidate hidden>
+    <p class="said mnote" hidden>You are already in CONQUER. Saving updates your card straight away, with no new approval.</p>
+    <fieldset class="gpick" hidden><legend>Which guild are you joining?</legend><p class="hint">Only guilds on this site are listed. The leader of the guild you pick, or one of their officers, answers you on Discord.</p><div class="gopts" role="group" aria-label="Guild"></div><span class="err" id="e-gpick" role="alert"></span></fieldset>
+    <div class="two">
+      <div><label class="q" for="ign">Your in-game name</label><input id="ign" name="ign" type="text" maxlength="64" autocomplete="off" aria-describedby="e-ign"><span class="err" id="e-ign" role="alert"></span></div>
+      <div><label class="q" for="dc">Your Discord name</label><input id="dc" name="dc" type="text" readonly aria-describedby="h-dc"><p class="hint" id="h-dc">From your Discord sign-in.</p></div>
+    </div>
+    <fieldset class="gnow"><label class="q" for="gnow">Your guild now</label><p class="hint" id="h-gnow">In another guild at the moment? Type its name. Leave it empty if you are not in one.</p><input id="gnow" name="gnow" type="text" maxlength="40" autocomplete="off" aria-describedby="h-gnow"></fieldset>
+    <fieldset><legend>Your level</legend><p class="hint">The classes below change with it.</p>
+      <div class="lvlbox"><input id="lv" type="range" min="1" max="190" value="60" aria-label="Level"><input id="lvn" type="number" min="1" max="190" value="60" inputmode="numeric" aria-label="Level, typed"></div>
+      <div class="ticks" aria-hidden="true"><span style="left:0">1</span><span style="left:7.4%">15</span><span style="left:31.2%">60</span><span style="left:86.8%">165</span><span style="left:100%">190</span></div></fieldset>
+    <fieldset><legend>Your class</legend><div class="jobs" role="group" aria-label="Class"></div></fieldset>
+    <fieldset><legend>When do you usually play?</legend><p class="hint">Philippine time. Pick as many as you like.</p><div class="chips" data-k="play"><button type="button" aria-pressed="false">Mornings</button><button type="button" aria-pressed="false">Afternoons</button><button type="button" aria-pressed="false">Evenings</button><button type="button" aria-pressed="false">Late nights</button><button type="button" aria-pressed="false">Weekends</button></div><span class="err" id="e-play" role="alert"></span></fieldset>
+    <fieldset><legend>What do you want to do with us?</legend><div class="chips" data-k="want"><button type="button" aria-pressed="false">Guild wars</button><button type="button" aria-pressed="false">Dungeons</button><button type="button" aria-pressed="false">Leveling</button><button type="button" aria-pressed="false">Just hang out</button></div></fieldset>
+    <fieldset><label class="q" for="msg">Anything else?</label><p class="hint" id="h-msg">Past guilds, friends already in CONQUER, or why you picked us.</p><textarea id="msg" name="msg" rows="4" maxlength="600"></textarea></fieldset>
+    <button class="cta" type="submit">Send my application</button>
+  </form>
+  <div class="done" hidden aria-live="polite"></div>
+  <aside class="card" aria-label="Your card"><div class="panel"><div class="plate"><b class="tall">Your name</b><span></span></div></div></aside>
+</section></template>
 <div class="veil light" id="light" role="dialog" aria-modal="true" aria-label="Photo"><button class="x" type="button" aria-label="Close">&times;</button><img alt=""><div class="ctl"><button class="cta small" type="button" data-prev>Back</button><span></span><button class="cta small" type="button" data-next>Next</button></div><div class="rm" hidden><button class="cta small dark" type="button" data-rm>Remove this photo</button><button class="cta small" type="button" data-sure hidden>Yes, remove it</button><button class="textlink" type="button" data-keep hidden>Keep it</button></div></div>
 <div class="veil" id="mate"><div class="pop" role="dialog" aria-modal="true" aria-label="Member card" data-lenis-prevent></div></div>
 <div class="veil gnews" id="news"><div class="pop bulletin" role="dialog" aria-modal="true" aria-labelledby="news-t" data-lenis-prevent>
@@ -45,6 +78,7 @@
   <div class="bout" data-gpop></div>
   <div class="more" data-gmore></div>
 </div></div>
+<nav class="onward" aria-label="Keep exploring"><p>Keep exploring</p><a href="guilds">Guilds on this site</a><a href="rankings">Guild wars and rankings</a><a href="war">Schedule a guild war</a></nav>
 </main>
 <footer>
   <div class="cols">
@@ -65,7 +99,7 @@
 <script src="js/data.js?v=7a36b53b"></script>
 <script src="js/views.js?v=c8e12693"></script>
 <script src="js/site.js?v=7597d423"></script>
-<script src="js/guilds.js?v=9b706dc1"></script>
-<script src="js/pages.js?v=e5d607e2"></script>
+<script src="js/guilds.js?v=588c816c"></script>
+<script src="js/pages.js?v=4c17ef71"></script>
 </body>
 </html>
