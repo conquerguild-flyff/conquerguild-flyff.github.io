@@ -131,6 +131,102 @@ STORE.ready.then(function () {
     busy(sb, async () => { const bad = await CHAT.say(text); if (bad) { why.textContent = bad; cm.value = cm.value ? `${text} ${cm.value}` : text; return; } cm.focus({ preventScroll: true }); }); });
   chatter(); on(chatter); if (keep() && innerWidth > 767) toggle(true, true);
 
+  /* ───────── notifications, on every page: a bell in the menu bar for whoever has something to hear (store.js ME.hears) ───────── */
+  const nbar = $('.nav .r'), bell = document.createElement('div'); bell.className = 'bell'; bell.hidden = true;
+  bell.innerHTML = '<button class="bellb" type="button" aria-expanded="false" aria-controls="notes" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b class="cnt" hidden></b></button>'
+    + '<section class="notes" id="notes" aria-label="Notifications" data-lenis-prevent hidden><header><h2 class="tall">Notifications</h2><button class="textlink" type="button" data-allread hidden>Mark all as read</button></header><ol></ol></section>';
+  nbar.insertBefore(bell, nbar.firstChild);
+  const nb = $('.bellb', bell), ncnt = $('.cnt', bell), panel = $('.notes', bell), nlist = $('ol', bell), allRead = $('[data-allread]', bell);
+  const tname = (t) => (GUILD.get(t) || {}).name || 'your guild';
+  const at2 = (at) => `${WAR.date(at)}, ${WAR.clock(at)}`;
+  // what each kind of note says (the database keeps the names and times; the sentence is written here)
+  const SAY = {
+    apply: (d, n) => `${d.name} applied to join ${tname(n.team)}.`,
+    guild: (d) => `${d.name} wants to join the site as a guild.`,
+    full: (d) => `${d.name} asked for its full guild page.`,
+    guild_ok: (d) => `CONQUER approved ${d.name}. Your guild page is on the site.`,
+    guild_no: (d) => `CONQUER did not approve ${d.name}.`,
+    full_yes: () => 'Your full guild page is open: members, news, photos and applications.',
+    full_no: () => 'CONQUER closed your full guild page for now.',
+    war_ask: (d) => `${d.vs} asked for a guild war on ${at2(d.at)}.`,
+    war_on: (d) => `Guild war confirmed: ${d.title}, ${at2(d.at)}.`,
+    war_no: (d) => `${d.by || d.vs} declined your guild war request for ${WAR.date(d.at)}.`,
+    war_off: (d) => `${d.by || d.vs} cancelled the guild war request for ${WAR.date(d.at)}.`,
+    war_down: (d) => `${d.title} on ${WAR.date(d.at)} is called off${d.by ? ` by ${d.by}` : ''}.`,
+    report: (d) => `${d.title} has started. Report who won.`,
+    result: (d) => `${d.vs} reported who won ${d.title}. Report it too, so it counts.`,
+    clash: (d) => `${d.vs} reported a different winner for ${d.title}. Agree on Discord, then one of you changes it.`,
+    war_link: (d, n) => `${d.title} on ${WAR.date(d.at)} now counts for ${tname(n.team)} on the rankings.`,
+    post: (d) => `News from ${d.name}: ${d.title}`,
+    in: (d) => `${d.name} accepted you. Welcome to the guild!`,
+    no: (d) => `${d.name} did not accept your application this time.`,
+    out: (d) => `You are no longer on the member list of ${d.name}.`,
+    officer: (d) => (d.g === 'conquer' ? 'You are an officer of CONQUER now. The Leader page is open to you.' : `You are an officer of ${d.name} now. You answer its applications.`),
+    officer_off: (d) => `You are no longer an officer of ${d.name}.`,
+  };
+  const noteText = (n) => (SAY[n.kind] ? SAY[n.kind](n.data || {}, n) : '');
+  // where each one leads: the place on the site where you act on it
+  const noteLink = (n) => {
+    const d = n.data || {}, home = n.team === 'conquer', g = `guild?g=${n.team}`, team = d.g === 'conquer' ? null : `guild?g=${d.g}`;
+    switch (n.kind) {
+      case 'apply': return home ? 'leader#d-players' : `${g}&tab=apply`;
+      case 'guild': return 'leader#d-guilds';
+      case 'full': return 'leader#d-full';
+      case 'war_ask': return home ? 'leader#d-waiting' : `${g}#asks`;
+      case 'war_no': return d.g ? `war?vs=${d.g}` : 'war';
+      case 'war_off': case 'war_down': return home ? './' : g;
+      case 'report': case 'result': case 'clash': return `match?w=${n.ref}#result`;
+      case 'war_on': case 'war_link': return `match?w=${n.ref}`;
+      case 'post': return `${g}&tab=news`;
+      case 'in': return team ? `${team}&tab=members&m=${n.ref}` : `members?m=${n.ref}`;
+      case 'no': case 'out': return 'apply';
+      case 'officer': return team ? `${team}&tab=apply` : 'leader';
+      case 'officer_off': return team || 'members';
+      default: return home ? './' : g; // guild_ok, guild_no, full_yes, full_no
+    }
+  };
+  const face = (n) => { const d = n.data || {}, g = d.g && GUILD.get(d.g); return crest(g || { name: d.vs || d.name || d.title || '?', color: 'violet' }); }; // the other guild, or the player's initials
+  const ago = (at) => {
+    const s = (Date.now() - at) / 1000, today = WAR.dayOf(Date.now()) === WAR.dayOf(at);
+    return s < 60 ? 'Just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : today ? `${Math.floor(s / 3600)} hour${s < 7200 ? '' : 's'} ago` : WAR.dayOf(at) === WAR.dayOf(Date.now() - 864e5) ? `Yesterday, ${WAR.clock(at)}` : `${WAR.date(at, { month: 'short', day: 'numeric' })}, ${WAR.clock(at)}`;
+  };
+  let known = null, nsig = '';
+  const ring = () => gsap.fromTo($('svg', nb), { rotation: -22 }, { rotation: 0, duration: 1.1, ease: 'elastic.out(1.1, 0.25)', transformOrigin: '50% 8%' });
+  // on a computer the list hangs under the bell and runs to the right, moved left only as far as it must to stay on the screen (a phone: across the whole width)
+  const place = () => { panel.style.left = ''; if (innerWidth < 768 || panel.hidden) return; const b = bell.getBoundingClientRect().left; const mk = $('.nav .mark img, .nav .mark .cr'), clear = mk ? mk.getBoundingClientRect().right + 6 - b : -12; panel.style.left = Math.min(Math.max(-12, clear), innerWidth - 14 - b - panel.offsetWidth) + 'px'; }; // (and never over the logo)
+  window.addEventListener('resize', place);
+  const shut = (back) => { panel.hidden = true; nb.setAttribute('aria-expanded', 'false'); document.body.classList.remove('bellopen'); if (back) nb.focus({ preventScroll: true }); };
+  const bells = () => {
+    const on = ME.hears(), l = on ? NOTE.list().filter((n) => SAY[n.kind]) : [], fresh = l.filter((n) => !n.read);
+    bell.hidden = !on; document.body.classList.toggle('belled', on);
+    if (!on) { if (!panel.hidden) shut(); known = null; return; }
+    // new since this page opened: a short message, and the bell rings
+    if (known === null) known = new Set(l.map((n) => n.id));
+    else { const now = fresh.filter((n) => !known.has(n.id)); l.forEach((n) => known.add(n.id)); if (now.length) { toast(now.length === 1 ? noteText(now[0]) : `${now.length} new notifications. Open the bell to see them.`); ring(); } }
+    const html = l.length ? l.map((n) => `<li${n.read ? '' : ' class="new"'}><a href="${esc(noteLink(n))}" data-note="${esc(n.id)}">${face(n)}<span class="w"><span class="t">${esc(noteText(n))}</span><time>${ago(n.at)}</time></span>${n.read ? '' : '<i class="dot"></i><span class="vh">, new</span>'}</a></li>`).join('')
+      : '<li class="none">Nothing yet. Applications, guild wars and news for you show up here.</li>';
+    if (html !== nsig) { nsig = html; nlist.innerHTML = html; }
+    ncnt.hidden = !fresh.length; ncnt.textContent = fresh.length > 9 ? '9+' : String(fresh.length);
+    nb.setAttribute('aria-label', fresh.length ? `Notifications, ${fresh.length} new` : 'Notifications');
+    allRead.hidden = !fresh.length;
+  };
+  nb.addEventListener('click', () => {
+    if (!panel.hidden) { shut(); return; }
+    panel.hidden = false; nb.setAttribute('aria-expanded', 'true'); document.body.classList.add('bellopen'); place();
+    gsap.fromTo(panel, { y: -14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: 'expo.out', clearProps: 'transform,opacity' });
+  });
+  document.addEventListener('click', (e) => { if (!panel.hidden && !bell.contains(e.target)) shut(); });
+  bell.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { e.stopPropagation(); shut(true); } });
+  allRead.addEventListener('click', () => busy(allRead, async () => { const bad = await NOTE.read(NOTE.list().filter((n) => !n.read).map((n) => n.id)); if (bad) toast(bad, true); else nb.focus({ preventScroll: true }); }));
+  nlist.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-note]'); if (!a) return;
+    const n = NOTE.list().find((x) => x.id === a.dataset.note); if (n && !n.read) NOTE.read([n.id]); // the link itself goes on like any other link
+    if (a.hash && a.pathname === location.pathname && a.search === location.search) { // a place on this same page: close the list and go there
+      e.preventDefault(); shut(); history.replaceState(null, '', a.getAttribute('href')); const t = document.getElementById(a.hash.slice(1)); if (t) lenis.scrollTo(t, { offset: -110 });
+    }
+  });
+  bells(); on(bells); setInterval(bells, 30e3); // the times ("5 min ago") move on, and a war's "report who won" shows once the war starts
+
   /* ───────── shared: pictures chosen by the visitor ───────── */
   const chooser = (input, err, max, clear, done) => input.addEventListener('change', async () => { const f = input.files[0]; if (!f) return; err.textContent = ''; try { done(await shrink(f, max, clear)); } catch (e) { err.textContent = e.message; input.value = ''; } });
   const roll = (g) => { const w = WAR.ahead().find((x) => WAR.has(x, g.id)); return w ? `${WAR.date(w.at, { weekday: 'short', month: 'short', day: 'numeric' })}, vs ${esc((w.A.id === g.id ? w.B : w.A).name)}` : 'No guild war planned'; };
@@ -208,7 +304,7 @@ STORE.ready.then(function () {
     // what stays put while you type (built once) and what follows every change (filled again)
     const VIEW = {
       '': {
-        build: (g, own) => `<div class="gcols"><div class="abt"><p class="lead2">${esc(g.about || 'This guild has not written anything yet.')}</p><dl><div><dt>Leader</dt><dd>${esc(g.leader)}</dd></div><div><dt>Discord</dt><dd>${esc(g.discord)}</dd></div></dl>${g.status !== 'approved' ? '' : own ? '<a class="cta" href="war">Schedule a guild war</a>' : `<a class="cta" href="war?vs=${gid}">Schedule a war with this guild</a>`}</div><div><h2 class="tall gh">Guild wars</h2><div data-fill="wars"></div></div></div>${own || g.helps ? '<div data-fill="asks"></div>' : ''}${own ? `<section class="more1"><h2 class="tall gh">Edit my page</h2><form class="f" data-form="edit" novalidate><div class="pairf">${field('e1', 'Guild leader', g.leader, 64)}${field('e2', 'Discord', g.discord, 40, 'readonly', 'From your Discord sign-in.')}</div><div><label class="q" for="e3">About the guild</label><textarea id="e3" rows="3" maxlength="240">${esc(g.about)}</textarea></div><div><label class="q" for="e4">New logo</label><input id="e4" type="file" accept="image/*"><span class="err" data-err></span></div><button class="cta" type="submit">Save my page</button></form></section>${g.full === 'yes' ? `<section class="more1"><h2 class="tall gh" id="officers">Officers</h2><p class="lead2">Officers answer the applications to ${esc(g.name)} with you and can take a member off the list, nothing else: the page, the news and the guild wars stay with you. Type the Discord name of someone you trust. Once they sign in here with Discord, they see the applications on the Apply tab.</p><form class="f line" data-form="officer" novalidate>${field('o1', 'Their Discord name', '', 40)}<button class="cta" type="submit">Add officer</button></form><div data-fill="officers"></div></section><section class="more1"><h2 class="tall gh">Own look</h2><p class="q">Colour</p><div class="cols8">${Object.entries(COLORS).map(([k, [c, , l]]) => `<button type="button" data-color="${k}" style="background:${c}" class="${k === g.color ? 'on' : ''}" aria-pressed="${k === g.color}" aria-label="${l}"></button>`).join('')}</div><p class="q">Banner</p><div class="scn">${Object.entries(SCENES).map(([k, [l, s]]) => `<button type="button" data-banner="${k}" class="${k === (g.banner || 'siege') ? 'on' : ''}" aria-pressed="${k === (g.banner || 'siege')}" aria-label="${l}"><img src="img/${k}-${s}.webp" alt="" loading="lazy"></button>`).join('')}</div><label class="q" for="e5">Or use your own picture</label><input id="e5" type="file" accept="image/*"><span class="err" data-err2></span></section>` : g.status === 'approved' ? full(g) : ''}` : ''}`,
+        build: (g, own) => `<div class="gcols"><div class="abt"><p class="lead2">${esc(g.about || 'This guild has not written anything yet.')}</p><dl><div><dt>Leader</dt><dd>${esc(g.leader)}</dd></div><div><dt>Discord</dt><dd>${esc(g.discord)}</dd></div></dl>${g.status !== 'approved' ? '' : own ? '<a class="cta" href="war">Schedule a guild war</a>' : `<a class="cta" href="war?vs=${gid}">Schedule a war with this guild</a>`}</div><div><h2 class="tall gh">Guild wars</h2><div data-fill="wars"></div></div></div>${own || g.helps ? '<div data-fill="asks" id="asks"></div>' : ''}${own ? `<section class="more1"><h2 class="tall gh">Edit my page</h2><form class="f" data-form="edit" novalidate><div class="pairf">${field('e1', 'Guild leader', g.leader, 64)}${field('e2', 'Discord', g.discord, 40, 'readonly', 'From your Discord sign-in.')}</div><div><label class="q" for="e3">About the guild</label><textarea id="e3" rows="3" maxlength="240">${esc(g.about)}</textarea></div><div><label class="q" for="e4">New logo</label><input id="e4" type="file" accept="image/*"><span class="err" data-err></span></div><button class="cta" type="submit">Save my page</button></form></section>${g.full === 'yes' ? `<section class="more1"><h2 class="tall gh" id="officers">Officers</h2><p class="lead2">Officers answer the applications to ${esc(g.name)} with you and can take a member off the list, nothing else: the page, the news and the guild wars stay with you. Type the Discord name of someone you trust. Once they sign in here with Discord, they see the applications on the Apply tab.</p><form class="f line" data-form="officer" novalidate>${field('o1', 'Their Discord name', '', 40)}<button class="cta" type="submit">Add officer</button></form><div data-fill="officers"></div></section><section class="more1"><h2 class="tall gh">Own look</h2><p class="q">Colour</p><div class="cols8">${Object.entries(COLORS).map(([k, [c, , l]]) => `<button type="button" data-color="${k}" style="background:${c}" class="${k === g.color ? 'on' : ''}" aria-pressed="${k === g.color}" aria-label="${l}"></button>`).join('')}</div><p class="q">Banner</p><div class="scn">${Object.entries(SCENES).map(([k, [l, s]]) => `<button type="button" data-banner="${k}" class="${k === (g.banner || 'siege') ? 'on' : ''}" aria-pressed="${k === (g.banner || 'siege')}" aria-label="${l}"><img src="img/${k}-${s}.webp" alt="" loading="lazy"></button>`).join('')}</div><label class="q" for="e5">Or use your own picture</label><input id="e5" type="file" accept="image/*"><span class="err" data-err2></span></section>` : g.status === 'approved' ? full(g) : ''}` : ''}`,
         wars: () => { const l = WAR.ahead().filter((w) => WAR.has(w, gid)); return l.length ? `<ul class="wl">${l.map((w) => `<li><a href="match?w=${w.id}"><b class="tall">${WAR.date(w.at, { month: 'short', day: 'numeric' })}</b><span>${esc(w.title)}<small>${WAR.date(w.at, { weekday: 'long' })}, ${WAR.clock(w.at)} Philippine time</small></span></a></li>`).join('')}</ul>` : '<p class="none">No guild war planned.</p>'; },
         asks: (g, own) => { const a = own ? WAR.waiting(gid) : [], s = own ? WAR.sent(gid) : [], due = own ? WAR.due(gid) : [], n = g.full === 'yes' ? g.people.length : 0; return (n ? `<h2 class="tall gh">New applications</h2><p class="lead2">${n === 1 ? 'One player wants' : `${n} players want`} to join ${esc(g.name)}.</p><a class="cta" href="guild?g=${gid}&amp;tab=apply">Answer ${n === 1 ? 'it' : 'them'}</a>` : !own && g.full === 'yes' ? `<p class="said">You are an officer of ${esc(g.name)}. New applications show up on the <a class="textlink" href="guild?g=${gid}&amp;tab=apply">Apply tab</a>.</p>` : '') + (due.length ? `<h2 class="tall gh">Report the result</h2><div class="reqs">${due.map((w) => warCard(w, `<a class="cta" href="match?w=${w.id}#result">Who won?</a>`)).join('')}</div>` : '') + (a.length ? `<h2 class="tall gh">Waiting for your answer</h2><div class="reqs">${a.map((w) => warCard(w, `<button class="cta" type="button" data-war-a="confirmed" data-id="${w.id}">Confirm</button><button class="cta quiet" type="button" data-war-a="declined" data-id="${w.id}">Decline</button>`)).join('')}</div>` : '') + (s.length ? `<h2 class="tall gh">You asked for</h2><div class="reqs">${s.map((w) => warCard(w, `<button class="cta quiet" type="button" data-war-a="cancelled" data-id="${w.id}">Cancel it</button>`)).join('')}</div>` : ''); },
         officers: (g) => ((g.officers || []).length ? `<ul class="offs">${g.officers.map((o) => `<li><b>${esc(o)}</b><button class="textlink" type="button" data-unoff="${esc(o)}">Take off</button></li>`).join('')}</ul>` : '<p class="none">No officers yet. Until you add one, only you answer applications.</p>'),

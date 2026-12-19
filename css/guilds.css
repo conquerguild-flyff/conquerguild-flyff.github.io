@@ -30,6 +30,7 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
 .lpage .cnt { display: inline-grid; place-items: center; justify-content: center; gap: 0; margin: 0; min-width: 24px; height: 24px; padding: 0 7px; background: var(--orchid); color: var(--ink); font-size: 14px; font-weight: 800; line-height: 1; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
 .lp .nav .r .lg { display: none; }   /* the shorter war button makes room for it */
 @media (max-width: 1300px) { .lp .nav .acct .me { display: none; } }
+@media (max-width: 1360px) { .lp.belled .nav .acct .me { display: none; } }   /* the bell needs that room too */
 .offs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .offs li { display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: var(--deep); }
 .offs b { font-weight: 700; overflow-wrap: anywhere; }
@@ -544,4 +545,40 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
   .gbody > .groster { margin-bottom: -90px; }
   .groster .mine .f.line { grid-template-columns: minmax(0, 1fr) 96px; }
   .groster .mine .f.line > :first-child { grid-column: 1 / -1; }
+}
+
+/* notifications: the bell in the menu bar, with how many are new, and its list (js/guilds.js) */
+.bell { position: relative; }
+.bell[hidden] { display: none; }
+.bellb { position: relative; display: grid; place-items: center; width: 44px; height: 44px; color: var(--pale); transition: color 0.2s; }
+.bellb:hover, .bellb:focus-visible, .bellb[aria-expanded="true"] { color: var(--orchid); }
+.bellb svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bellb .cnt { position: absolute; top: 0; right: -5px; min-width: 22px; height: 20px; padding: 0 6px; display: grid; place-items: center; margin: 0; background: var(--orchid); color: var(--ink); font-size: 12px; font-weight: 800; line-height: 1; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); justify-content: center; gap: 0; }
+.bellb .cnt[hidden] { display: none; }
+.bellopen .nav { z-index: 65; }   /* the open list stays above the chat */
+.notes { position: absolute; left: -12px; top: calc(100% + 12px); width: 410px; max-height: min(580px, calc(100dvh - 104px)); display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--deep); border: 1px solid #58337f; box-shadow: 0 24px 60px rgba(4, 2, 8, 0.72); white-space: normal; text-align: left; }
+.notes[hidden] { display: none; }
+.notes header { display: flex; align-items: center; justify-content: space-between; gap: 14px; background: var(--violet); color: #fff; padding: 14px 18px 18px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), 0 100%); }
+.notes header h2 { font-size: 30px; }
+.notes header .textlink { color: #fff; font-size: 15px; font-weight: 700; padding: 4px 0; white-space: nowrap; }
+.notes ol { overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--edge) transparent; padding: 6px 0 8px; }
+.notes li a { display: flex; gap: 12px; align-items: flex-start; padding: 12px 18px 12px 14px; --cs: 36px; font-size: 15.5px; line-height: 1.38; border-left: 4px solid transparent; transition: background 0.2s; }
+.notes li a:hover, .notes li a:focus-visible { background: rgba(132, 39, 240, 0.22); }
+.notes li a:focus-visible { outline-offset: -3px; }
+.notes li.new a { border-left-color: var(--orchid); }
+.notes li a > .w { flex: 1; min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.notes .t { color: #d6c9ec; }
+.notes li.new .t { color: #fff; font-weight: 700; }
+.notes time { color: var(--haze); font-size: 13.5px; }
+.notes .dot { width: 10px; height: 10px; flex: none; margin-top: 7px; background: var(--orchid); transform: skewX(-20deg); }
+.notes .none { padding: 18px; color: var(--haze); }
+@media (max-width: 767px) {
+  .bellb { width: 42px; height: 42px; }
+  .notes { position: fixed; left: 0; right: 0; top: 64px; width: auto; max-height: calc(100dvh - 72px); border-width: 1px 0; }
+  .notes header h2 { font-size: 27px; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {   /* where the menu bar is full: "Schedule a war" makes room for the bell */
+  .belled .nav .r .gw { display: none; }
+  .belled .nav .r { gap: 6px; }
+  .belled .nav .cta.small { padding-left: 22px; padding-right: 22px; }
 }

@@ -5,7 +5,7 @@
 //   * it sends every change to the server, which decides whether that person may make it.
 // Every change is a promise for '' when it worked, or for a sentence to show when it did not.
 // Loaded before every other script, so the first answer is already on its way while the rest loads.
-const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
+const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE } = (() => {
   const API = 'https://opegmfknzprpukrltjjd.supabase.co';
   // the site's public key: it opens nothing by itself, the database checks every request against the signed-in person
   const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9wZWdtZmtuenBycHVrcmx0ampkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MjkxNzMsImV4cCI6MjExMzEwNTE3M30.ZCSOOMnM5ds9-tYiM7wC5aywWfhS6aCkLjsJcHlQnQQ';
@@ -53,10 +53,10 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
 
   /* ───────── talking to the database ───────── */
   // one question. Answers { v } with what the server said, or { bad } with a sentence when it could not be asked
-  const rpc = async (fn, args, plain) => {
+  const rpc = async (fn, args, plain, keep) => { // keep: it still arrives when the page changes right after (keepalive)
     for (let i = 0; i < 2; i++) {
       const tok = plain ? '' : await token(); let r;
-      try { r = await ask(`${API}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: KEY, authorization: 'Bearer ' + (tok || KEY), 'content-type': 'application/json' }, body: JSON.stringify(args || {}) }); } catch { return { bad: OFF }; }
+      try { r = await ask(`${API}/rest/v1/rpc/${fn}`, { method: 'POST', keepalive: !!keep, headers: { apikey: KEY, authorization: 'Bearer ' + (tok || KEY), 'content-type': 'application/json' }, body: JSON.stringify(args || {}) }); } catch { return { bad: OFF }; }
       if (r.ok) { try { return { v: await r.json() }; } catch { return { bad: OOPS }; } }
       if (r.status === 401 && tok && !i) { if ((await renew()) === null) return { bad: OFF }; continue; } // the sign-in ran out early: renew it and ask once more (as a visitor if it has ended)
       return { bad: r.status >= 500 ? OFF : OOPS };
@@ -81,7 +81,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
   /* ───────── the copy this visitor may see ───────── */
   const GID = /\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : null; // on a guild's page its long lists come along
   const WID = /\/match(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('w') || null : null; // on a war's page the line-ups of an older war come along
-  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [], card: null });
+  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [], card: null, notes: [] });
   const sigOf = (s) => JSON.stringify({ ...s, now: 0 });
   let snap = blank(), fresh = false, cur = null, next = null;
   const ping = () => document.dispatchEvent(new Event('store'));
@@ -155,6 +155,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
     user: () => snap.user,                                                      // { discord, shown, avatar } once signed in with Discord
     chatAs: () => snap.chatas || '',
     helps: () => snap.guilds.filter((g) => g.helps && !g.mine && g.status === 'approved'), // the other guilds whose leader named them an officer: they answer its applications                                            // how their chat lines are signed, [CONQ]derf, if they may write
+    // gets the bell: our staff and members, a guild's leader, officers and members, anyone with an application, anyone with a notification
+    hears: () => !!snap.user && (snap.me !== 'visitor' || !!snap.card || snap.guilds.some((g) => g.mine || g.helps) || NOTE.list().length > 0),
     signIn, signOut,
   };
 
@@ -267,10 +269,23 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
     drop: async (id) => { const p = snap.gallery.find((x) => x.id === id); const bad = await change('gallery_drop', { p_id: id }); if (!bad && p) { unload(PICS + p.big); unload(PICS + p.small); } return bad; },
   };
 
+  /* ───────── notifications: what happened that this person should hear about (the database makes them, db/schema.sql section 5) ───────── */
+  const NOTE = {
+    list: () => (snap.notes || []).filter((n) => n.at <= Date.now()),   // a war's "report who won" comes a day early and shows from the war's start
+    later: () => (snap.notes || []).some((n) => n.at > Date.now()),
+    // read at once on this device (also in the copy the next page starts from), then told to the server
+    read: async (ids) => {
+      const set = new Set(ids); let hit = false;
+      snap.notes = (snap.notes || []).map((n) => (set.has(n.id) && !n.read ? ((hit = true), { ...n, read: true }) : n)); if (!hit) return '';
+      const kept = ls.get(CKEY); if (kept && kept.data) { kept.data.notes = snap.notes; ls.set(CKEY, kept); } ping();
+      const r = await rpc('note_read', { p_ids: [...set] }, false, true); return r.bad || (r.v ? String(r.v) : '');
+    },
+  };
+
   const CHAT = {
     list: () => snap.chat.map((m) => ({ ...m, guild: find(m.from) })),
     say: (text) => change('chat_say', { p_text: text }),
     drop: (cid) => change('chat_drop', { p_cid: cid }),
   };
-  return { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY };
+  return { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE };
 })();
