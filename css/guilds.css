@@ -519,3 +519,12 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
   .nav.solid .mark .cr.sh { --cs: 54px; margin-top: -6px; }
   .mark img.cr { max-width: 110px; }
 }
+
+/* rankings: our staff count an old war for a guild that joined the site later */
+.lnk { margin-top: 14px; padding: 14px 16px; border-left: 3px solid var(--violet); background: rgba(132, 39, 240, 0.08); max-width: 640px; }
+.lnk p { margin: 0 0 10px; }
+.lnk .lkr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lnk .lkr .q { margin: 0; }
+.lnk select { min-height: 44px; width: auto; flex: 1 1 200px; max-width: 320px; }
+.lnk .sure .cta { margin: 0 10px 0 0; }
+.lnk .err:empty { display: none; }

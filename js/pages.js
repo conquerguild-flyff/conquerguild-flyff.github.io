@@ -438,9 +438,14 @@ STORE.ready.then(function () {
     // who may still report or change a result (the server checks the same): against a guild that is not on this site, CONQUER's leader and
     // officers, at any time; between two guilds on the site, each of the two leaders, until both said the same
     const fix = (w) => { const me = ME.id(); if (!ME.can() || !WAR.has(w, me) || (w.B.foe ? me !== w.A.id : !!WAR.winner(w))) return ''; return `<a class="cta" href="${link(w)}#result">${WAR.said(w, me) ? 'Change the result' : 'Report the result'}</a>`; };
+    const same = (a, b) => a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') === b.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    const link2 = (w) => { // our staff: a war against a guild that was not on the site yet can count for that guild's page now
+      if (!w.B.foe || !ME.boss()) return ''; const l = GUILD.list(); if (!l.length) return ''; const m = l.find((g) => same(g.name, w.B.name));
+      return `<div class="lnk" data-lnk="${w.id}"><p>${m ? `${esc(m.name)} is on the site now. Count this war for its page, so it shows on the leaderboard for both guilds.` : `Is ${esc(w.B.name)} on the site now? Pick its page to count this war for it, so it shows on the leaderboard for both guilds.`}</p><div class="lkr"><label class="q" for="lk-${w.id}">Guild</label><select id="lk-${w.id}">${m ? '' : '<option value="">Pick the guild</option>'}${[...(m ? [m] : []), ...l.filter((g) => g !== m)].map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select><button class="cta small" type="button" data-lk>Count it for this guild</button></div><div class="sure" hidden></div><span class="err" role="alert"></span></div>`;
+    };
     const res = (w) => {
       const win = WAR.winner(w), m = [w.A, w.B].filter((g) => WAR.mvpOf(w, g.id)).map((g) => `${esc(WAR.mvpOf(w, g.id))} (${esc(g.name)})`).join(', ');
-      return `<article class="req"><div class="d"><b class="tall">${WAR.date(w.at, { month: 'short', day: 'numeric' })}</b><span>${WAR.date(w.at, { weekday: 'long' })}</span></div><div class="g">${name(w.title)}<p class="nt">${win ? (win === 'draw' ? 'Draw' : `${esc((w.A.id === win ? w.A : w.B).name)} won`) : w.B.foe ? `Waiting for ${esc(w.A.name)} to report the result` : 'Waiting for both leaders to report the result'}</p>${m ? `<p>MVP: ${m}</p>` : ''}</div><div class="b">${fix(w)}<a class="cta quiet" href="${link(w)}">See the war</a></div></article>`;
+      return `<article class="req"><div class="d"><b class="tall">${WAR.date(w.at, { month: 'short', day: 'numeric' })}</b><span>${WAR.date(w.at, { weekday: 'long' })}</span></div><div class="g">${name(w.title)}<p class="nt">${win ? (win === 'draw' ? 'Draw' : `${esc((w.A.id === win ? w.A : w.B).name)} won`) : w.B.foe ? `Waiting for ${esc(w.A.name)} to report the result` : 'Waiting for both leaders to report the result'}</p>${m ? `<p>MVP: ${m}</p>` : ''}${link2(w)}</div><div class="b">${fix(w)}<a class="cta quiet" href="${link(w)}">See the war</a></div></article>`;
     };
     const draw = () => {
       let n = 0; const rows = WAR.table().map((r) => { const played = r.w + r.d + r.l; return `<tr${played && !n ? ' class="ace"' : ''}><td class="tall">${played ? ++n : '-'}</td><th scope="row"><a href="${UI.page(r.g)}">${crest(r.g)}<span>${esc(r.g.name)}</span></a></th><td>${played}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td></tr>`; }).join('');
@@ -452,6 +457,13 @@ STORE.ready.then(function () {
       ScrollTrigger.refresh();
     };
     draw(); document.addEventListener('store', draw);
+    // count it: first a plain question with what happens, then the change
+    rs.addEventListener('click', (e) => {
+      const box = e.target.closest('[data-lnk]'); if (!box) return; const sel = $('select', box), er = $('.err', box), sure = $('.sure', box), w = WAR.get(box.dataset.lnk), g = GUILD.get(sel.value);
+      if (e.target.closest('[data-lk]')) { er.textContent = ''; if (!g) { er.textContent = 'Pick the guild first.'; return; } const r = w ? WAR.told(w) : ''; sure.innerHTML = `<p>The war moves to the page of ${esc(g.name)}.${r ? ` The result (${esc(r.replace(w.B.name, g.name))}) and the MVPs come along, and it counts on the leaderboard for both guilds.` : ' Its result counts for both guilds once it is reported.'}</p><button class="cta small" type="button" data-yes>Yes, count it</button><button class="cta small quiet" type="button" data-no>Cancel</button>`; sure.hidden = false; $('.lkr', box).hidden = true; $('[data-yes]', sure).focus(); }
+      if (e.target.closest('[data-no]')) { sure.hidden = true; $('.lkr', box).hidden = false; $('[data-lk]', box).focus(); }
+      if (e.target.closest('[data-yes]')) busy(e.target.closest('[data-yes]'), async () => { const bad = await WAR.link(box.dataset.lnk, sel.value); if (bad) { if (er.isConnected) er.textContent = bad; else UI.toast(bad, true); } else UI.toast(`Counted. The war is on the page of ${g ? g.name : 'that guild'} now, and on the leaderboard for both guilds.`); });
+    });
   }
 
   begin();

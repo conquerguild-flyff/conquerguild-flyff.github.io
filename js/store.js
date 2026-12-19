@@ -231,6 +231,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY } = (() => {
     winner: (w) => { const x = (w.won || {})[w.a]; return x && (x === (w.won || {})[w.b] || w.foe) ? x : ''; }, // counts once both leaders say the same (against a guild not on this site, CONQUER's word counts)
     mvpOf: (w, gid) => (w.mvp || {})[gid] || '',
     result: (wid, won) => change('war_result', { p_wid: wid, p_won: won }),
+    link: (wid, gid) => change('war_link', { p_wid: wid, p_gid: gid }), // a war against a guild that was not on the site yet: it counts for that guild's page from now on (our staff)
     mvp: (wid, name, gid) => change('war_mvp', { p_wid: wid, p_name: name, ...(gid ? { p_gid: gid } : {}) }), // gid: the other side, only against a guild that is not on this site
     others: () => { const t = upNext(); return ahead().filter((w) => !t || w.id !== t.id); },
     // the newest guild war result, ours first: the news on the front page and on News and events. It stays there until a newer result
