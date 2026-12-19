@@ -188,7 +188,7 @@ STORE.ready.then(function () {
   if (page === 'events') {
     const D18 = Date.UTC(2026, 11, 18);
     const draw = UI.news({ root: $('section.news'), team: 'conquer',
-      lead: () => 'Write a post for everyone who visits the site. CONQUER members get a notification. The newest comes first.',
+      lead: () => 'Everyone can read it. CONQUER members get a notification.',
       notes: () => [{ at: D18, t: 'Schedule a guild war with us', x: 'Guild leaders can add their guild and pick a day on our calendar. Our leader confirms it with you first, then the war goes up on the front page for everyone to see.', a: ['war', 'Open the calendar'] },
         { at: D18, t: 'Applications are open', x: 'We are taking new members of every class. Sign in with Discord, fill in the form, and an officer will message you. Still leveling? Apply anyway.', a: ['apply', 'Apply to CONQUER'] }] });
     document.addEventListener('store', draw);

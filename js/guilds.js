@@ -236,7 +236,12 @@ window.UI = (() => {
     pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     bin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
     share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>',
+    photo: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>',
   };
+  // a person at the top of a pop-up: their Discord picture or their first letter, their name, and a line under it (sub is HTML)
+  const av = (name, img) => (img ? `<img class="av" src="${esc(img)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" aria-hidden="true">${esc(([...String(name || '?')][0] || '?').toUpperCase())}</span>`);
+  const who = (name, sub, img) => `<div class="who">${av(name, img)}<div><b>${esc(name || '')}</b><small>${sub}</small></div></div>`;
+  const drafts = {};   // Create post: what was typed and picked, per guild, until it is posted
   // the pop-up of a post's three dots (20 December 2026): Edit post (its title and text) or Delete post (asks first). One for the page,
   // made when it is first needed; it works on whichever post opened it (_post)
   let npop = null;
@@ -245,7 +250,7 @@ window.UI = (() => {
     const v = document.createElement('div'); v.className = 'veil'; v.id = 'npop';
     v.innerHTML = '<div class="pop npop" role="dialog" aria-modal="true" aria-labelledby="npop-t" data-lenis-prevent><button class="x" type="button" aria-label="Close">&times;</button><h2 class="tall" id="npop-t">Edit post</h2><div class="npb"></div></div>';
     document.body.append(v); npop = v;
-    const say = (t) => { const s = $('.said', v); if (s) { s.hidden = !t; s.textContent = t; } };
+    const say = (t, ok) => { const s = $('.said', v); if (s) { s.hidden = !t; s.textContent = t; s.classList.toggle('bad', !ok); } };   // ok: a step on the way (Saving your picture...)
     v.addEventListener('click', (e) => {
       if (e.target === v || e.target.closest('.x, [data-close]')) { popClose(v); return; }
       const y = e.target.closest('[data-yes]'), x = v._post; if (!y || !x) return;
@@ -253,22 +258,22 @@ window.UI = (() => {
     });
     v.addEventListener('submit', (e) => {
       e.preventDefault(); const f = e.target, x = v._post; if (!x) return;
+      if (x.save) { x.save(f, say); return; }   // Create post: the page that opened it posts it (its guild, the picture)
       const t = $('#ne1', f).value.trim(), b = $('#ne2', f).value.trim();
       if (!t || !b) { say('A post needs a title and some text.'); $(t ? '#ne2' : '#ne1', f).focus(); return; }
       busy($('[type=submit]', f), async () => { const bad = await NEWS.edit(x.id, t, b); if (bad) { say(bad); return; } popClose(v); toast('Post updated.'); });
     });
     return v;
   };
-  // the form, for a page that writes it into its own HTML (a guild's tab: what was typed stays when the tab is built again)
-  const newsForm = '<form class="f nform" novalidate hidden><p class="lead2"></p><div><label class="q" for="n1">Title</label><input id="n1" type="text" maxlength="60" autocomplete="off"></div><div><label class="q" for="n2">Text</label><textarea id="n2" rows="4" maxlength="1000"></textarea></div><div><label class="q" for="n3">Picture</label><input id="n3" type="file" accept="image/*"><p class="hint">You can leave it out: the post is then text only.</p></div><button class="cta" type="submit">Post it</button><p class="said nsaid" role="status" hidden></p></form>';
+  // the bar that opens Create post, for a page that writes it into its own HTML (a guild's tab). Its leader and officers see it
+  const newsForm = '<div class="mkbar" hidden></div>';
   const news = (o) => {
     const { root } = o;
     let list = $('.nlist', root); if (!list) { list = document.createElement('div'); list.className = 'nlist'; root.append(list); }
-    if (!$('.nform', root)) list.insertAdjacentHTML('beforebegin', newsForm);
-    const form = $('.nform', root), lead = $('.lead2', form), said = $('.nsaid', form), file = $('#n3', form), born = performance.now();
-    let sig = '', seen = null, jumped = false, tell = 0, menuAt = '';   // menuAt: the post whose three dots are open
+    if (!$('.mkbar', root)) list.insertAdjacentHTML('beforebegin', newsForm);
+    const bar = $('.mkbar', root), born = performance.now();
+    let sig = '', seen = null, jumped = false, menuAt = '';   // menuAt: the post whose three dots are open
     list.tabIndex = -1;   // where the keyboard goes after a post is deleted
-    const say = (t, bad) => { clearTimeout(tell); said.hidden = !t; said.textContent = t; said.classList.toggle('bad', !!bad); if (t && !bad) tell = setTimeout(() => { said.hidden = true; }, 6000); };
     // a post without a picture of its own is text only; the two notes keep their game pictures. Beside a post's date its leader and officers
     // get three dots with Edit post and Delete post, and under it everyone gets Share (Alfred, 2026-12-20: "make a 3 dot button for edit
     // delete just like how facebook post are made"). Each button has an id, so the keyboard keeps its place when the posts are drawn again
@@ -287,7 +292,7 @@ window.UI = (() => {
       const v = newsPop(), box = $('.npb', v);
       $('#npop-t', v).textContent = kind === 'edit' ? 'Edit post' : 'Delete post?';
       box.innerHTML = kind === 'edit'
-        ? `<form class="f" novalidate><div><label class="q" for="ne1">Title</label><input id="ne1" type="text" maxlength="60" autocomplete="off"></div><div><label class="q" for="ne2">Text</label><textarea id="ne2" rows="8" maxlength="1000"></textarea></div>${p.bigUrl ? '<p class="hint">The picture stays as it is. To change the picture, delete the post and post it again.</p>' : ''}<div class="acts"><button class="cta" type="submit">Save changes</button><button class="textlink" type="button" data-close>Cancel</button></div><p class="said bad" role="alert" hidden></p></form>`
+        ? `<form class="f mkf" novalidate>${who(p.by, esc(WAR.date(p.at, { month: 'long', day: 'numeric', year: 'numeric' })))}<label class="vh" for="ne1">Title</label><input id="ne1" type="text" maxlength="60" autocomplete="off" placeholder="Title"><label class="vh" for="ne2">Text</label><textarea id="ne2" rows="8" maxlength="1000" placeholder="What the post says"></textarea>${p.bigUrl ? `<div class="pick"><img src="${esc(p.smallUrl)}" alt=""></div><p class="hint">The picture stays as it is. To change the picture, delete the post and post it again.</p>` : ''}<button class="cta" type="submit">Save changes</button><p class="said bad" role="alert" hidden></p></form>`
         : `<div class="f"><p class="lead2">"${esc(p.title)}" comes off the page for everyone${p.bigUrl ? ', with its picture' : ''}. This can not be undone.</p><div class="acts"><button class="cta" type="button" data-yes>Delete post</button><button class="textlink" type="button" data-close>Cancel</button></div><p class="said bad" role="alert" hidden></p></div>`;
       if (kind === 'edit') { $('#ne1', box).value = p.title; $('#ne2', box).value = p.text; }
       v._post = { id, kind }; v.dataset.back = '#pm-' + CSS.escape(id);
@@ -304,7 +309,7 @@ window.UI = (() => {
     const draw = () => {
       if (!root.isConnected) return;
       const can = NEWS.can(o.team), posts = NEWS.list(o.team), notes = o.notes(), now = JSON.stringify([posts.map((p) => [p.id, p.big, p.by, p.title, p.text, p.edited || 0]), can, notes]);
-      form.hidden = !can; if (can) lead.textContent = o.lead();
+      bar.hidden = !can; if (can) { const h = barHtml(); if (bar._h !== h) { bar._h = h; holdFocus(bar, () => { bar.innerHTML = h; }); } }
       if (now === sig) return; sig = now;
       const pics = newsArt(o.team);
       const items = [...posts.map((p) => ({ id: p.id, at: p.at, by: p.by, t: p.title, x: p.text, p: p.bigUrl ? p : null, ed: !!p.edited })), ...notes.map((x, i) => ({ ...x, k: pics[i] }))];
@@ -332,18 +337,46 @@ window.UI = (() => {
       const l = $$('button', m), i = l.indexOf(e.target), j = { ArrowDown: i + 1, ArrowUp: i - 1 + l.length, Home: 0, End: l.length - 1 }[e.key];
       if (j !== undefined) { e.preventDefault(); l[j % l.length].focus(); }
     });
-    form.addEventListener('submit', (e) => {
-      e.preventDefault(); const t = $('#n1', form), x = $('#n2', form), f = file.files[0];
-      if (!t.value.trim() || !x.value.trim()) { say('A post needs a title and some text.', true); (t.value.trim() ? x : t).focus(); return; }
-      busy($('[type=submit]', form), async () => {
+    // Create post (Alfred, 2026-12-20: "the guild news where you will type the event design has to be changed, I wanted it to be like
+    // this, a pop up", with Facebook's Create post): the bar opens the pop-up; Post wakes up once it has a title and some text. What was
+    // typed and picked stays until it is posted, also when the pop-up is closed or the tab is built anew
+    const draft = drafts[o.team] || (drafts[o.team] = { t: '', x: '', f: null, url: '' });
+    const poster = () => { const u = ME.user() || {}, c = [ME.player(), ME.card()].find((x) => x && x.status === 'accepted'); return (c && c.name) || u.shown || u.discord || ''; };
+    const barHtml = () => { const n = poster(); return `${av(n, (ME.user() || {}).avatar)}<button class="mkb" type="button" id="mkopen" data-compose><span class="vh">Create post. </span>What's on your mind, ${esc(n)}?</button><button class="mkp" type="button" id="mkpic" data-compose="pic">${ICON.photo}<span>Photo</span></button>`; };
+    const unpick = () => { if (draft.url) URL.revokeObjectURL(draft.url); draft.f = null; draft.url = ''; };
+    const post = (f, say) => {
+      const t = $('#nc1', f).value.trim(), x = $('#nc2', f).value.trim(), k = draft.f;
+      if (!t || !x) { say('A post needs a title and some text.'); $(t ? '#nc2' : '#nc1', f).focus(); return; }
+      busy($('[type=submit]', f), async () => {
         let pic = {};
-        if (f) { say('Saving your picture...'); try { const [w, h] = await size(f), k = Math.min(1, 1600 / Math.max(w, h, 1)); pic = { big: await shrink(f, 1600, false), small: await shrink(f, 640, false), w: Math.round(w * k), h: Math.round(h * k) }; } catch (er) { say(er.message, true); return; } }
-        else say('');
-        const bad = await NEWS.add(o.team, { title: t.value.trim(), text: x.value.trim(), ...pic });
-        if (bad) { say(bad, true); return; }
-        t.value = ''; x.value = ''; file.value = ''; say('Posted. Members get a notification.');
+        if (k) { say('Saving your picture...', true); try { const [w, h] = await size(k), z = Math.min(1, 1600 / Math.max(w, h, 1)); pic = { big: await shrink(k, 1600, false), small: await shrink(k, 640, false), w: Math.round(w * z), h: Math.round(h * z) }; } catch (er) { say(er.message); return; } }
+        const bad = await NEWS.add(o.team, { title: t, text: x, ...pic });
+        if (bad) { say(bad); return; }
+        unpick(); draft.t = ''; draft.x = '';
+        popClose(newsPop()); toast('Posted. Members get a notification.');
       });
-    });
+    };
+    const compose = (pic) => {
+      if (!NEWS.can(o.team)) return;
+      const v = newsPop(), box = $('.npb', v), n = poster();
+      $('#npop-t', v).textContent = 'Create post';
+      box.innerHTML = `<form class="f mkf" novalidate>${who(n, esc(o.lead()), (ME.user() || {}).avatar)}<label class="vh" for="nc1">Title</label><input id="nc1" type="text" maxlength="60" autocomplete="off" placeholder="Title">`
+        + `<label class="vh" for="nc2">Text</label><textarea id="nc2" rows="7" maxlength="1000" placeholder="What's on your mind, ${esc(n)}?"></textarea>`
+        + '<div class="pick" hidden><img alt="The picture you picked"><button class="unpick" type="button" aria-label="Remove the picture">&times;</button></div>'
+        + `<div class="addto"><span>Add to your post</span><input id="nc3" class="vh" type="file" accept="image/*"><label class="picb" for="nc3" title="Add a picture">${ICON.photo}<span class="vh">Add a picture</span></label></div>`
+        + '<button class="cta" type="submit" disabled>Post</button><p class="said" role="status" hidden></p></form>';
+      const f = $('form', box), t = $('#nc1', f), x = $('#nc2', f), fi = $('#nc3', f), pk = $('.pick', f), go = $('[type=submit]', f);
+      const fill = () => { go.disabled = !t.value.trim() || !x.value.trim(); };
+      const shown = () => { const i = $('img', pk); pk.hidden = !draft.f; if (draft.f) i.src = draft.url; else i.removeAttribute('src'); };
+      t.value = draft.t; x.value = draft.x; shown(); fill();
+      f.addEventListener('input', (e) => { if (e.target === fi) return; draft.t = t.value; draft.x = x.value; fill(); });
+      fi.addEventListener('change', () => { const k = fi.files[0]; if (!k) return; unpick(); draft.f = k; draft.url = URL.createObjectURL(k); fi.value = ''; shown(); });
+      $('.unpick', pk).addEventListener('click', () => { unpick(); shown(); fi.focus(); });
+      v._post = { kind: 'create', save: post }; v.dataset.back = '#mkopen';
+      popOpen(v);
+      if (pic) fi.click(); else t.focus({ preventScroll: true });
+    };
+    bar.addEventListener('click', (e) => { const b = e.target.closest('[data-compose]'); if (b) compose(b.dataset.compose === 'pic'); });
     draw(); return draw;
   };
   return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, holdFocus, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, wall, news, newsForm, recent };
@@ -679,7 +712,7 @@ STORE.ready.then(function () {
       news: {
         // CONQUER's News and events page in the guild's own colour (part 4, 19 December 2026): the countdown to its next guild war (or its
         // newest result), its guild wars coming up, and its news: its leader and officers post it (UI.news, wired in wire())
-        build: (g) => `<div class="gevents"><section class="bigcount" data-fill="big"></section><section class="wk"><h2 class="tall h2">${mask('Coming up')}</h2><p class="tz" data-rise>All times are Philippine time.</p><ul class="rows" data-fill="rows"></ul></section><section class="news"><h2 class="tall h2">${mask('Guild news')}</h2>${g.helps ? UI.newsForm : ''}<div class="nlist"></div></section></div>`,
+        build: (g) => `<div class="gevents"><section class="news"><h2 class="tall h2">${mask('Guild news')}</h2>${g.helps ? UI.newsForm : ''}<div class="nlist"></div></section><section class="bigcount" data-fill="big"></section><section class="wk"><h2 class="tall h2">${mask('Coming up')}</h2><p class="tz" data-rise>All times are Philippine time.</p><ul class="rows" data-fill="rows"></ul></section></div>`,
         big: (g, own) => { const x = wars(); return x.w || x.r ? GV.big(x.w, x.on, x.r) : `<h2 class="tall">No war yet</h2><p class="say">${own ? 'Pick a guild and a day on the calendar.' : `Is your guild up for a war with ${esc(g.name)}?`}<br><a class="cta dark" href="${own ? 'war' : `war?vs=${gid}`}">Schedule a guild war</a></p>`; },
         rows: (g, own) => { const l = WAR.ahead().filter((w) => WAR.has(w, gid));
           return l.length ? l.map((w) => `<li class="row"><time datetime="${new Date(w.at).toISOString()}">${WAR.date(w.at, { weekday: 'long' })}, ${WAR.clock(w.at)}<small>${WAR.date(w.at, { month: 'long', day: 'numeric' })}</small></time><h3 class="tall">Guild war</h3><p>${esc(w.title)}</p><span class="tag"><a class="textlink" href="match?w=${w.id}">See who plays</a></span></li>`).join('')
@@ -748,7 +781,7 @@ STORE.ready.then(function () {
       const gw = $('.gwall', box);
       const nw = $('.gevents .news', box);
       posts = nw ? UI.news({ root: nw, team: gid,
-        lead: () => `Write a post for everyone who visits ${(GUILD.get(gid) || {}).name || 'this guild'}. Its members get a notification. The newest comes first.`,
+        lead: () => `Everyone can read it. Members of ${(GUILD.get(gid) || {}).name || 'this guild'} get a notification.`,
         notes: () => { const g = GUILD.get(gid) || { name: '', at: 0 }, own = !!g.mine;
           return [{ at: g.at, t: own ? 'Schedule a guild war' : `Schedule a guild war with ${g.name}`, x: own ? 'Pick a guild and a day on the calendar. Once their leader confirms it, the war shows up here and on your Home tab for everyone to see.' : `Guild leaders can pick a day on the calendar. The leader of ${g.name} confirms it with you first, then the war goes up on this page for everyone to see.`, a: [own ? 'war' : `war?vs=${gid}`, 'Open the calendar'] },
             { at: g.at, t: 'Applications are open', x: `${g.name} takes new members of every class. Sign in with Discord, fill in the form, and its leader or one of their officers messages you. Still leveling? Apply anyway.`, a: [`guild?g=${gid}&amp;tab=apply`, `Apply to ${g.name}`] }]; } }) : null;

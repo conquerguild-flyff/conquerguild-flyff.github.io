@@ -379,9 +379,15 @@ select option { background: var(--deep); color: var(--pale); }
 .post h3 { font-size: clamp(38px, calc(54 * var(--u)), 64px); margin: 8px 0 12px; line-height: 0.86; }
 .post p { color: #ddd3ee; max-width: 60ch; }
 .news .side { display: grid; gap: calc(28 * var(--u) + 6px); align-content: start; }
-/* news posts (19 December 2026): the leader's and officers' form, the posts in rows of two, a picture of their own shown whole */
-.news .nform { max-width: 820px; margin-top: calc(40 * var(--u)); }
-.news .nform .said { margin: 0; }
+/* news posts (19 December 2026): the bar that opens Create post (20 December 2026), the posts in rows of two, a picture of their own shown whole */
+.news .mkbar { display: flex; align-items: center; gap: 12px; max-width: 820px; margin-top: calc(40 * var(--u)); padding: 12px 12px 12px 14px; background: var(--deep); border: 1px solid var(--edge); }
+.news .mkbar[hidden] { display: none; }
+.mkbar .mkb { flex: 1; min-width: 0; min-height: 48px; padding: 10px 18px; text-align: left; color: var(--haze); background: var(--night); border: 1px solid #58337f; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: border-color 0.2s, color 0.2s; }
+.mkbar .mkb:hover { border-color: var(--orchid); color: var(--pale); }
+.mkbar .mkp { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 14px; font-weight: 600; color: var(--pale); transition: background 0.2s; }
+.mkbar .mkp:hover { background: var(--edge); }
+.mkbar svg, .npop .picb svg { width: 24px; height: 24px; flex: none; fill: none; stroke: var(--orchid); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.av { width: 46px; height: 46px; flex: none; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--violet); color: #fff; font-weight: 700; font-size: 19px; }
 .news .grid + .grid { margin-top: calc(80 * var(--u) + 20px); }
 .news .post { overflow-wrap: anywhere; }
 .news .post p { white-space: pre-line; }
@@ -421,8 +427,31 @@ article.post.words .phead { margin-top: 0; }
 .post .pact svg { width: 19px; height: 19px; flex: none; }
 .nlist:focus { outline: none; }
 /* the pop-up of the three dots: Edit post, or Delete post? */
-.pop.npop { display: block; width: min(720px, 100%); padding: 0 30px 30px; }
-.npop > h2 { font-size: clamp(40px, 5vw, 64px); padding: 26px 70px 22px 0; }
+/* the pop-up of the news (20 December 2026, after Facebook's Create post): its name in the middle over a line, who posts, the title and the
+   text, the picture, Add to your post, and Post across the whole width (grey until it has a title and some text) */
+.pop.npop { display: block; width: min(600px, 100%); padding: 0; }
+.pop.npop > h2 { font-size: clamp(30px, 2.6vw, 38px); line-height: 1; text-align: center; padding: 24px 66px 20px; border-bottom: 1px solid var(--edge); }
+.npop .npb { padding: 20px 24px 24px; }
+.npop .f { gap: 14px; }
+.npop .who { display: flex; align-items: center; gap: 12px; }
+.npop .who b { display: block; color: #fff; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
+.npop .who small { display: block; color: var(--haze); font-size: 14px; line-height: 1.35; }
+.npop .mkf #nc1, .npop .mkf #ne1 { font-size: 20px; font-weight: 700; }
+.npop .mkf textarea { min-height: 170px; font-size: 18px; resize: vertical; }
+.npop .pick { position: relative; background: #12071f; border: 1px solid var(--edge); }
+.npop .pick[hidden] { display: none; }
+.npop .pick img { display: block; width: 100%; max-height: 240px; object-fit: contain; }
+.npop .unpick { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; display: grid; place-items: center; font-size: 26px; line-height: 1; color: var(--pale); background: rgba(10, 4, 20, 0.85); transition: background 0.2s; }
+.npop .unpick:hover { background: var(--violet); }
+.npop .addto { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 16px; border: 1px solid var(--edge); font-weight: 600; color: var(--pale); }
+.npop .picb { width: 46px; height: 46px; display: grid; place-items: center; cursor: pointer; transition: background 0.2s; }
+.npop .picb:hover { background: var(--edge); }
+.npop input.vh { width: 1px; height: 1px; padding: 0; border: 0; left: 0; top: 0; }
+.npop .vh:focus-visible + .picb { outline: 3px solid var(--orchid); outline-offset: 2px; }
+.npop .mkf > .cta { justify-self: stretch; }
+.npop .cta:disabled { background: var(--edge); color: var(--haze); cursor: not-allowed; }
+.npop .cta:disabled::before { display: none; }
+.npop .hint { color: var(--haze); font-size: 15px; }
 .npop .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
 .npop .acts .cta { margin-top: 0; }
 .npop .said { margin: 0; }
@@ -702,8 +731,12 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
   .recent { padding-top: 64px; }
   .recent .post { grid-template-columns: 1fr; gap: 0; margin-top: 26px; }
   .recent .post time { margin-top: 16px; }
-  .pop.npop { padding: 0 var(--pad) 24px; }
-  .npop > h2 { padding: 22px 64px 18px 0; }
+  .pop.npop > h2 { font-size: 30px; padding: 20px 62px 16px; }   /* (.pop h2 above is for the big pop-ups) */
+  .npop .npb { padding: 16px var(--pad) 22px; }
+  .news .mkbar { padding: 10px; gap: 10px; }
+  .mkbar .mkb { font-size: 16px; padding: 10px 14px; }
+  .mkbar .mkp { padding: 8px 10px; }
+  .mkbar .mkp span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* the drawing only; still read out */
   .wall { columns: 2; column-gap: 10px; padding-bottom: 80px; }
   .wall button { margin-bottom: 10px; }
 

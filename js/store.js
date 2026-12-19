@@ -87,7 +87,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   };
 
   /* ───────── the copy this visitor may see ───────── */
-  const GID = /\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : null; // on a guild's page its long lists come along
+  // on a guild's page its long lists come along; on our News and events page the comments under our posts ('conquer', 20 December 2026)
+  const GID = /\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : /\/events(\.html)?$/.test(location.pathname) ? 'conquer' : null;
   const WID = /\/match(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('w') || null : null; // on a war's page the line-ups of an older war come along
   const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [], card: null, notes: [], news: [] });
   const sigOf = (s) => JSON.stringify({ ...s, now: 0 });
@@ -95,6 +96,11 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   // notes marked read on this device: id -> { at: the note's time, done: when the server had it (Infinity until then). An answer that
   // left before that was made without it, and would bring the bell's number back (20 December 2026)
   const readNow = new Map();
+  // likes pressed on this device: post id -> { on, done } (done: when the server had it, Infinity until then). An answer that left before
+  // that was made without it, and would take the like back for a moment (20 December 2026)
+  const likeNow = new Map();
+  const liked = (t0) => (p) => { const k = likeNow.get(p.id); return k && t0 < k.done && !!p.liked !== k.on ? { ...p, liked: k.on, likes: Math.max(0, (p.likes || 0) + (k.on ? 1 : -1)) } : p; };
+  const withLikes = (v, t0) => (!likeNow.size ? v : { ...v, news: (v.news || []).map(liked(t0)), guilds: (v.guilds || []).map((g) => (g.posts && g.posts.length ? { ...g, posts: g.posts.map(liked(t0)) } : g)) });
   const ping = () => document.dispatchEvent(new Event('store'));
   const uidNow = () => (ses ? ses.uid : '');
   // the person on this device changed and the site did not answer: nothing of the last person stays on the screen or in the copy
@@ -109,7 +115,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     if (r.bad || !r.v || typeof r.v !== 'object') return r.bad || OOPS;
     const notes = (r.v.notes || []).map((n) => { const k = readNow.get(n.id); return !n.read && k && k.at === n.at && t0 < k.done ? { ...n, read: true } : n; });
     readNow.forEach((k, id) => { if (k.done < t0) readNow.delete(id); }); // answers from now on know those
-    const was = sigOf(snap); snap = { ...blank(), ...r.v, notes }; fresh = true; if (!AS) ls.set(CKEY, { uid: ses ? ses.uid : '', guild: GID, war: WID, at: Date.now(), data: snap });
+    const v = withLikes(r.v, t0); likeNow.forEach((k, id) => { if (k.done < t0) likeNow.delete(id); });
+    const was = sigOf(snap); snap = { ...blank(), ...v, notes }; fresh = true; if (!AS) ls.set(CKEY, { uid: ses ? ses.uid : '', guild: GID, war: WID, at: Date.now(), data: snap });
     if (sigOf(snap) !== was) ping(); return '';
   };
   // looks again. One at a time: whoever asks while one is on its way gets the one after it, so it is never older than their change
@@ -120,7 +127,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   };
   // the page may draw as soon as there is something to show: the copy from a moment ago, or the server's first answer
   // a copy made on another page has no long lists of this guild, and no line-ups of an older war: those pages wait for the server instead
-  const saved = AS ? null : ls.get(CKEY), mine = saved && saved.data && saved.uid === (ses ? ses.uid : '') && (!GID || saved.guild === GID) && (!WID || saved.war === WID || (saved.data.wars || []).some((w) => w.id === WID)) ? saved : null;
+  const saved = AS ? null : ls.get(CKEY), mine = saved && saved.data && saved.uid === (ses ? ses.uid : '') && (!GID || saved.guild === GID || GID === 'conquer') && (!WID || saved.war === WID || (saved.data.wars || []).some((w) => w.id === WID)) ? saved : null;
   let ready, synced;
   if (mine && Date.now() - mine.at < 10 * 60e3 && !justIn) { snap = { ...blank(), ...mine.data }; synced = load(); ready = Promise.resolve(); }
   else { synced = load(); ready = Promise.race([synced, new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).then(() => { if (!fresh && mine) snap = { ...blank(), ...mine.data }; }); } // no answer in 4 seconds: an old copy is better than an empty page
@@ -190,6 +197,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     card: () => snap.card || null,                                              // the same in another guild on this site: { team, status, ... } (one player, one guild)
     user: () => snap.user,                                                      // { discord, shown, avatar } once signed in with Discord
     chatAs: () => snap.chatas || '',
+    cname: () => snap.cname || '',                                              // the name they like and comment on news under ([CONQ]derf); '' if they may only read
     helps: () => snap.guilds.filter((g) => g.helps && !g.mine && g.status === 'approved'), // the other guilds whose leader named them an officer: they answer its applications                                            // how their chat lines are signed, [CONQ]derf, if they may write
     // gets the bell: our staff and members, a guild's leader, officers and members, anyone with an application, anyone with a notification
     hears: () => !!snap.user && (snap.me !== 'visitor' || !!snap.card || snap.guilds.some((g) => g.mine || g.helps) || NOTE.list().length > 0),
@@ -328,6 +336,18 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     drop: async (id) => { const p = [...(snap.news || []), ...snap.guilds.flatMap((g) => g.posts || [])].find((x) => x.id === id && x.big); const bad = await change('news_drop', { p_id: id }); if (!bad && p) { unload(PICS + p.big); unload(PICS + p.small); } return bad; },
     // corrects its title and text (20 December 2026: the three dots, Edit post); the picture stays. Answers '' or a sentence
     edit: (id, title, text) => change('news_edit', { p_id: id, p_title: title, p_text: text }),
+    // Like (20 December 2026): on, or the like taken back. Shown at once, then told to the server. Answers '' or a sentence
+    like: async (id, on) => {
+      if (AS) return ASBAD;
+      const k = { on: !!on, done: Infinity }; likeNow.set(id, k); snap = withLikes(snap, -Infinity); ping();
+      const r = await rpc('news_like', { p_id: id, p_on: k.on }), bad = r.bad || (r.v ? String(r.v) : '');
+      if (likeNow.get(id) === k) { if (bad) likeNow.delete(id); else k.done = Date.now(); }
+      load(); return bad;
+    },
+    // comments under a post: write one, correct your own, delete your own (its guild's leader and officers delete any). '' or a sentence
+    comment: (id, text) => change('news_comment', { p_id: id, p_text: text }),
+    fixComment: (cid, text) => change('comment_edit', { p_cid: cid, p_text: text }),
+    dropComment: (cid) => change('comment_drop', { p_cid: cid }),
   };
 
   /* ───────── notifications: what happened that this person should hear about (the database makes them, db/schema.sql section 5) ───────── */
