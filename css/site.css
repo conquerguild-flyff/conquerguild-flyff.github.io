@@ -387,6 +387,13 @@ select option { background: var(--deep); color: var(--pale); }
 .post .ph.own::after { display: none; }
 .post .ph.own img { position: absolute; inset: 0; object-fit: contain; }
 .post .ph.own img.blur { object-fit: cover; filter: blur(20px) brightness(0.5); transform: scale(1.12); }
+/* the newest post on a front page, under the strip (20 December 2026): the picture and the post side by side */
+.recent { padding: calc(100 * var(--u)) var(--pad) 0; }
+.recent h2 { font-size: clamp(48px, calc(96 * var(--u)), 116px); }
+.recent .post { display: grid; grid-template-columns: 1.5fr 1fr; gap: calc(28 * var(--u) + 6px); align-items: center; margin-top: calc(40 * var(--u)); overflow-wrap: anywhere; }
+.recent .post time { margin-top: 0; }
+.recent .post p { white-space: pre-line; }
+.recent .post .textlink { display: inline-block; margin-top: 14px; }
 .post .nrm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 14px; font-size: 15px; }
 
 /* gallery */
@@ -661,6 +668,9 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
   .news .grid { grid-template-columns: 1fr; gap: 34px; }
   .news .side { gap: 34px; }
   .news .grid + .grid { margin-top: 34px; }
+  .recent { padding-top: 64px; }
+  .recent .post { grid-template-columns: 1fr; gap: 0; margin-top: 26px; }
+  .recent .post time { margin-top: 16px; }
   .wall { columns: 2; column-gap: 10px; padding-bottom: 80px; }
   .wall button { margin-bottom: 10px; }
 

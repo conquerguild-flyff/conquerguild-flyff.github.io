@@ -39,6 +39,9 @@ STORE.ready.then(function () {
       if (was !== sec.hidden) ScrollTrigger.refresh();
     };
     officers(); document.addEventListener('store', officers);
+    // our newest post, under the strip ("Most recent post/announcement"); nothing while there is none
+    const rec = $('[data-recent]'), recent = () => { const h = UI.recent('conquer'); if (rec && rec._h !== h) { rec._h = h; rec.innerHTML = h; ScrollTrigger.refresh(); } };
+    recent(); document.addEventListener('store', recent);
     if (!sec.hidden) gsap.from('.crewg > *', { y: 90, opacity: 0, duration: 1, ease: 'expo.out', stagger: 0.07, scrollTrigger: { trigger: crew, start: 'top 85%' } });
 
     // latest news: opens by itself once per visit, after the first sign of life (never on top of a page nobody touched yet)
@@ -184,7 +187,7 @@ STORE.ready.then(function () {
   /* ───────── our news on News and events: our leader and officers post it, with the same parts as every guild's tab (UI.news) ───────── */
   if (page === 'events') {
     const D18 = Date.UTC(2026, 11, 18);
-    const draw = UI.news({ root: $('section.news'), team: 'conquer', art: ['siege', 'lykanos', 'tower', 'darkon', 'ankou'],
+    const draw = UI.news({ root: $('section.news'), team: 'conquer',
       lead: () => 'Write a post for everyone who visits the site. CONQUER members get a notification. The newest comes first.',
       notes: () => [{ at: D18, t: 'Schedule a guild war with us', x: 'Guild leaders can add their guild and pick a day on our calendar. Our leader confirms it with you first, then the war goes up on the front page for everyone to see.', a: ['war', 'Open the calendar'] },
         { at: D18, t: 'Applications are open', x: 'We are taking new members of every class. Sign in with Discord, fill in the form, and an officer will message you. Still leveling? Apply anyway.', a: ['apply', 'Apply to CONQUER'] }] });

@@ -594,6 +594,7 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
 .gfront .strip b { overflow-wrap: anywhere; }
 .gfront .about { padding-top: calc(110 * var(--u)); }
 .gfront .flood { background: var(--gw, var(--violet)); }
+.gfront .recent .ph::after { background: var(--gc); }
 .gfront .flood .shot::after { background: var(--gc); }
 .gfront .join { background: color-mix(in srgb, var(--gc) 24%, #0d0619); }
 .gfront .join li { border-top-color: var(--gc); }
