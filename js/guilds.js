@@ -137,22 +137,101 @@ window.UI = (() => {
   // input, .gsaid, .wall and .wallnone), pop (#light), list(), can(), boss(), add(big, small, w, h), drop(id), none(can), back (where the
   // page scrolls to after adding: 0 is the top) }. Answers draw(), to call whenever the site data may have changed. The pop-up's own
   // buttons are wired once and work for the newest wall (a guild page rebuilds its tab when the guild changes).
+  // A photo wall: CONQUER's Gallery page and the Photos tab of every other guild. Each photo has a title (Alfred, 2026-12-20: "put a title
+  // on each photo ... just limit the characters allowed. maybe 48 chars"), under it on the wall and under it when it is open. Picking
+  // photos opens Add photos, the pop-up of Create post with a title box for each one; Add stays grey until each has its title. The one who
+  // shared a photo gets Edit photo when it is open, for its title or another picture ("edit ... for title editing and changing photo").
+  // Only the wall's leader and officers remove photos, as before.
+  // o: { root, pop (#light), list(), can() (may add), boss() (may remove), add(big, small, w, h, title), edit(id, title, pic), drop(id), back, none(can) }
+  const TMAX = 48;
+  const tbox = (id, label) => `<div class="tl"><label class="vh" for="${id}">${label}</label><input id="${id}" type="text" maxlength="${TMAX}" autocomplete="off" placeholder="Title"><span class="n" aria-hidden="true">0/${TMAX}</span></div>`;
+  const count = (el) => { const n = $('.n', el.parentElement); if (n) n.textContent = `${[...el.value].length}/${TMAX}`; };
+  // a picked file made small enough to keep: the photo and a small copy for the wall, and its size after shrinking
+  const made = async (f) => { const [w, h] = await size(f), k = Math.min(1, 1600 / Math.max(w, h, 1)); return { big: await shrink(f, 1600, false), small: await shrink(f, 640, false), w: Math.round(w * k), h: Math.round(h * k) }; };
   const wall = (o) => {
-    const { root, pop } = o, img = $('img', pop), cap = $('.ctl span', pop), rm = $('.rm', pop);
+    const { root, pop } = o, img = $('img', pop), tt = $('.lt', pop), cap = $('.ctl span', pop), rm = $('.rm', pop);
     const wl = $('.wall', root), none = $('.wallnone', root), share = $('.share', root), input = $('input[type=file]', share), said = $('.gsaid', root);
     let list = [], i = 0, sig = '', first = true, tell = 0;
     const say = (t, bad, stay) => { clearTimeout(tell); said.hidden = !t; said.textContent = t; said.classList.toggle('bad', !!bad); if (t && !bad && !stay) tell = setTimeout(() => { said.hidden = true; }, 6000); };
-    const sure = (on) => { $('[data-rm]', rm).hidden = on; $('[data-sure]', rm).hidden = !on; $('[data-keep]', rm).hidden = !on; };
+    // the buttons under an open photo: Edit photo for the one who shared it, Remove this photo (asks first) for the leader and officers
+    const sure = (on) => { const p = list[i] || {}; $('[data-ed]', rm).hidden = on || !p.mine; $('[data-rm]', rm).hidden = on || !o.boss(); $('[data-sure]', rm).hidden = !on; $('[data-keep]', rm).hidden = !on; };
     const by = (p) => p.by || 'a member';
+    const alt = (p) => p.title || `Photo shared by ${by(p)}`;
     const show = (k) => {
       if (!list.length) return popClose(pop);
       i = (k + list.length) % list.length; const p = list[i];
-      img.src = p.bigUrl; img.alt = `Photo shared by ${by(p)}`; cap.textContent = `Shared by ${by(p)}, ${i + 1} of ${list.length}`;
-      rm.hidden = !o.boss(); sure(false); img.style.animation = 'none'; void img.offsetWidth; img.style.animation = '';
+      img.src = p.bigUrl; img.alt = alt(p); tt.textContent = p.title || ''; tt.hidden = !p.title; cap.textContent = `Shared by ${by(p)}, ${i + 1} of ${list.length}`;
+      rm.hidden = !(o.boss() || p.mine); sure(false); img.style.animation = 'none'; void img.offsetWidth; img.style.animation = '';
       return undefined;
+    };
+    // Edit photo: the pop-up of Edit post, with its title and its picture (pick another one to put in its place)
+    const editPop = (p) => {
+      const v = newsPop(), box = $('.npb', v); let nf = null, nu = '';
+      $('#npop-t', v).textContent = 'Edit photo';
+      box.innerHTML = `<form class="f mkf" novalidate>${who(by(p), esc(WAR.date(p.at, { month: 'long', day: 'numeric', year: 'numeric' })))}${tbox('pe1', 'Title')}`
+        + `<div class="pick"><img src="${esc(p.smallUrl)}" alt="${esc(alt(p))}"></div>`
+        + `<div class="addto"><span>Change photo</span><input id="pe2" class="vh" type="file" accept="image/*"><label class="picb" for="pe2" title="Pick another photo">${ICON.photo}<span class="vh">Pick another photo</span></label></div>`
+        + '<button class="cta" type="submit">Save changes</button><p class="said" role="status" hidden></p></form>';
+      const f = $('form', box), t = $('#pe1', f), fi = $('#pe2', f), pk = $('.pick img', f);
+      t.value = p.title || ''; count(t);
+      t.addEventListener('input', () => count(t));
+      fi.addEventListener('change', () => { const k = fi.files[0]; fi.value = ''; if (!k) return; if (nu) URL.revokeObjectURL(nu); nf = k; nu = URL.createObjectURL(k); pk.src = nu; pk.alt = 'The photo you picked'; });
+      const job = { kind: 'photo', save: (ff, sayp) => {
+        const tv = t.value.trim(); if (!tv) { sayp('A photo needs a title.'); t.focus(); return; }
+        busy($('[type=submit]', ff), async () => {
+          let pic = null;
+          if (nf) { sayp('Saving your photo...', true); try { pic = await made(nf); } catch (er) { sayp(er.message); return; } }
+          const bad = await o.edit(p.id, tv, pic);
+          if (bad) { sayp(bad); return; }
+          if (nu) URL.revokeObjectURL(nu);
+          if (v._post === job) { popClose(v); toast('Photo saved.'); }
+        });
+      } };
+      v._post = job; v.dataset.back = `.wall [data-id="${CSS.escape(p.id)}"]`;
+      popOpen(v); t.focus({ preventScroll: true });
+    };
+    // Add photos: a row for each picked photo with a title box (an X leaves one out), then Add. Each saved one leaves the list, so when
+    // the site says no (full, too fast, no connection) or a file can not be opened, the rest stay with their titles and it says why
+    const addPop = (files) => {
+      const v = newsPop(), box = $('.npb', v), u = ME.user() || {};
+      const rows = files.map((f) => ({ f, url: URL.createObjectURL(f), t: '' }));
+      box.innerHTML = `<form class="f mkf" novalidate>${who(myName(), rows.length === 1 ? 'Everyone can see it.' : 'Everyone can see them.', u.avatar)}<div class="prows"></div><p class="hint">Give each photo a title: what it shows.</p><button class="cta" type="submit" disabled></button><p class="said" role="status" hidden></p></form>`;
+      const f = $('form', box), pr = $('.prows', f), go = $('[type=submit]', f);
+      const fill = () => { go.disabled = !rows.length || rows.some((r) => !r.t.trim()); go.textContent = rows.length === 1 ? 'Add photo' : `Add ${rows.length} photos`; };
+      const lay = () => {
+        $('#npop-t', v).textContent = rows.length === 1 ? 'Add photo' : 'Add photos';
+        pr.innerHTML = rows.map((r, k) => `<div class="prow"><img src="${r.url}" alt="${rows.length === 1 ? 'The photo you picked' : `Photo ${k + 1} you picked`}">${tbox('pt' + k, rows.length === 1 ? 'Title' : `Title of photo ${k + 1}`)}${rows.length > 1 ? `<button class="unpick" type="button" data-r="${k}" aria-label="Leave out photo ${k + 1}">&times;</button>` : ''}</div>`).join('');
+        rows.forEach((r, k) => { const el = $('#pt' + k, pr); el.value = r.t; count(el); }); fill();
+      };
+      lay();
+      pr.addEventListener('input', (e) => { const m = /^pt(\d+)$/.exec(e.target.id || ''); if (!m || !rows[+m[1]]) return; rows[+m[1]].t = e.target.value; count(e.target); fill(); });
+      pr.addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b) return; const k = +b.dataset.r, [r] = rows.splice(k, 1); if (r) URL.revokeObjectURL(r.url); lay(); const nx = $('#pt' + Math.min(k, rows.length - 1), pr); if (nx) nx.focus(); });
+      const job = { kind: 'photos', save: (ff, sayp) => {
+        const empty = rows.findIndex((r) => !r.t.trim()); if (empty >= 0) { sayp(rows.length === 1 ? 'A photo needs a title.' : 'Each photo needs a title.'); $('#pt' + empty, pr).focus(); return; }
+        busy(go, async () => {
+          const all = rows.length; let bad = '', good = 0, at = 0; pr.inert = true;
+          for (const r of [...rows]) {
+            at++; sayp(all === 1 ? 'Saving your photo...' : `Saving photo ${at} of ${all}...`, true);
+            let pic; try { pic = await made(r.f); } catch (er) { bad = er.message; continue; } // a file this browser can not open: the others still go
+            let no; try { no = await o.add(pic.big, pic.small, pic.w, pic.h, r.t.trim()); } catch (er) { no = er.message; }
+            if (no) { bad = no; break; } // the site said no (full, too fast, no connection): it would say the same to the rest
+            good++; URL.revokeObjectURL(r.url); rows.splice(rows.indexOf(r), 1);   // saved: off the list
+          }
+          pr.inert = false;
+          if (!rows.length) {
+            if (v._post === job) popClose(v);
+            say(good === 1 ? 'Photo added.' : `${good} photos added.`); lenis.scrollTo(o.back || 0, { duration: 0.6, offset: o.back ? -110 : 0 }); return;
+          }
+          if (v._post !== job) { say(good ? `${good} of ${all} saved. ${bad}` : bad, true); return; }   // the pop-up was closed meanwhile
+          lay(); sayp(good ? `${good} of ${all} saved. ${bad}` : bad);
+        });
+      } };
+      v._post = job; v.dataset.back = input.id ? '#' + CSS.escape(input.id) : '';
+      popOpen(v); const t0 = $('#pt0', pr); if (t0) t0.focus({ preventScroll: true });
     };
     const me = {
       go: (d) => show(i + d), sure,
+      edit: () => { const p = list[i]; if (!p || !p.mine) return; popClose(pop); editPop(p); },
       remove: (b) => busy(b, async () => {
         const p = list[i]; if (!p) return; const bad = await o.drop(p.id);
         if (bad) { sure(false); cap.textContent = bad; return; }
@@ -162,6 +241,7 @@ window.UI = (() => {
     if (!pop._wall) { // once for the page
       $('[data-prev]', pop).addEventListener('click', () => pop._wall.go(-1)); $('[data-next]', pop).addEventListener('click', () => pop._wall.go(1));
       window.addEventListener('keydown', (e) => { if (!pop.classList.contains('on')) return; if (e.key === 'ArrowLeft') pop._wall.go(-1); if (e.key === 'ArrowRight') pop._wall.go(1); });
+      $('[data-ed]', rm).addEventListener('click', () => pop._wall.edit());
       $('[data-rm]', rm).addEventListener('click', () => { pop._wall.sure(true); $('[data-keep]', rm).focus(); });
       $('[data-keep]', rm).addEventListener('click', () => { pop._wall.sure(false); $('[data-rm]', rm).focus(); });
       $('[data-sure]', rm).addEventListener('click', (e) => pop._wall.remove(e.currentTarget));
@@ -169,11 +249,11 @@ window.UI = (() => {
     pop._wall = me;
     const draw = () => {
       if (!root.isConnected) return;
-      const can = o.can(), now = o.list(), s2 = JSON.stringify([now.map((p) => [p.id, p.by]), can, o.boss()]);
+      const can = o.can(), now = o.list(), s2 = JSON.stringify([now.map((p) => [p.id, p.by, p.title, p.small, p.mine]), can, o.boss()]);
       share.hidden = !can;
       if (s2 === sig) return; sig = s2;
       const open = pop.classList.contains('on') && pop._wall === me && list[i] ? list[i].id : null; list = now;
-      wl.innerHTML = list.map((p, k) => `<button type="button" data-k="${k}" aria-label="Open the photo shared by ${esc(by(p))}"><img src="${esc(p.smallUrl)}"${p.w && p.h ? ` width="${p.w}" height="${p.h}"` : ''} alt="Photo shared by ${esc(by(p))}" loading="lazy"></button>`).join('');
+      wl.innerHTML = list.map((p, k) => `<button type="button" data-k="${k}" data-id="${esc(p.id)}" aria-label="Open ${p.title ? `&quot;${esc(p.title)}&quot;,` : 'the photo'} shared by ${esc(by(p))}"><img src="${esc(p.smallUrl)}"${p.w && p.h ? ` width="${p.w}" height="${p.h}"` : ''} alt="${esc(alt(p))}" loading="lazy">${p.title ? `<span class="cap">${esc(p.title)}</span>` : ''}</button>`).join('');
       none.hidden = !!list.length; wl.classList.add('on');
       none.innerHTML = o.none(can);
       if (open) { const k = list.findIndex((p) => p.id === open); if (k < 0) popClose(pop); else show(k); } // someone removed it, or the list moved
@@ -181,21 +261,8 @@ window.UI = (() => {
       ScrollTrigger.refresh();
     };
     wl.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) { pop._wall = me; show(+b.dataset.k); popOpen(pop); } });
-    // a picture from a phone or the game can be very big: each one is made smaller here first, a photo and a small copy for the wall
-    input.addEventListener('change', async () => {
-      const files = [...input.files]; if (!files.length) return; input.disabled = true; share.classList.add('wait');
-      let bad = '', good = 0, at = 0;
-      for (const f of files) {
-        at++; say(files.length === 1 ? 'Saving your photo...' : `Saving photo ${at} of ${files.length}...`, false, true);
-        let made; try { const [w, h] = await size(f), k = Math.min(1, 1600 / Math.max(w, h, 1)); made = [await shrink(f, 1600, false), await shrink(f, 640, false), Math.round(w * k), Math.round(h * k)]; } catch (e) { bad = e.message; continue; } // a file this browser can not open: the others still go
-        let no; try { no = await o.add(...made); } catch (e) { no = e.message; }
-        if (no) { bad = no; break; } // the site said no (full, too fast, no connection): it would say the same to the rest
-        good++;
-      }
-      input.disabled = false; share.classList.remove('wait'); input.value = '';
-      say(bad ? (good ? `${good} of ${files.length} saved. ${bad}` : bad) : good === 1 ? 'Photo added.' : `${good} photos added.`, !!bad);
-      if (good) lenis.scrollTo(o.back || 0, { duration: 0.6, offset: o.back ? -110 : 0 });
-    });
+    // a picture from a phone or the game can be very big: each one is made smaller when it is added, a photo and a small copy for the wall
+    input.addEventListener('change', () => { const files = [...input.files]; input.value = ''; if (files.length && o.can()) addPop(files); });
     draw(); return draw;
   };
   // The news of a guild (19 December 2026): CONQUER's News and events page and the News and events tab of every other guild, the same
@@ -222,14 +289,17 @@ window.UI = (() => {
     return `<img class="blur" src="${esc(p.smallUrl)}" alt="" aria-hidden="true" loading="lazy"><img loading="lazy" sizes="${sizes(big)}" src="${esc(p.smallUrl)}" srcset="${esc(p.smallUrl)} ${sw}w, ${esc(p.bigUrl)} ${w}w" width="${w}" height="${h}" alt="${esc(p.title)}">`;
   };
   const postWhen = (at, by) => `<time datetime="${new Date(at).toISOString()}">${WAR.date(at, { month: 'long', day: 'numeric', year: 'numeric' })}${by ? `, by ${esc(by)}` : ''}</time>`;
-  // The newest post of a guild on its front page, under the strip (Alfred, 2026-12-20: "just the most recent one ... below this part
-  // ... Most Recent Post/Announcement"), with a link to it on News and events. Nothing when the guild has no post.
+  // The newest posts of a guild on its front page, under the strip (Alfred, 2026-12-20: "just the most recent one ... below this part
+  // ... Most Recent Post/Announcement"; later "at least 3 post should be posted in front page so 1 pinned and 2 recent post"): the
+  // pinned post (else the newest) big, the next two under it, each with a link to it on News and events. Nothing when there is no post.
   const recent = (team) => {
-    const p = NEWS.list(team)[0]; if (!p) return '';   // text only when it has no picture of its own
-    const to = `${team === 'conquer' ? 'events' : `guild?g=${team}&amp;tab=news`}#p-${esc(p.id)}`;
-    return `<section class="recent"><h2 class="tall">${['Most recent', 'post/announcement'].map((t) => `<span class="mask"><span>${t}</span></span>`).join(' ')}</h2>`
-      + `<article class="post${p.bigUrl ? '' : ' words'}">${p.bigUrl ? `<div class="ph own" data-cut>${postPic(p, '', true)}</div>` : ''}<div class="txt">${postWhen(p.at, p.by)}<h3 class="tall">${esc(p.title)}</h3><p>${esc(p.text)}</p><a class="textlink" href="${to}">All news and events</a></div></article></section>`;
+    const l = NEWS.list(team).slice(0, 3); if (!l.length) return '';   // the pinned one first (NEWS.list). Text only when it has no picture of its own
+    const to = (p) => `${team === 'conquer' ? 'events' : `guild?g=${team}&amp;tab=news`}#p-${esc(p.id)}`;
+    const head = l.length === 1 ? [l[0].pinned ? 'Pinned' : 'Most recent', 'post/<wbr>announcement'] : [l[0].pinned ? 'Pinned and recent' : 'Most recent', 'posts/<wbr>announcements'];   // <wbr>: a phone may break the long word after the slash
+    const card = (p, big) => `<article class="post${p.bigUrl ? '' : ' words'}">${p.bigUrl ? `<div class="ph own" data-cut>${postPic(p, '', big)}</div>` : ''}<div class="txt">${p.pinned ? pinTag() : ''}${postWhen(p.at, p.by)}<h3 class="tall">${esc(p.title)}</h3><p>${esc(p.text)}</p><a class="textlink" href="${to(p)}">${big ? 'All news and events' : 'Read the post'}</a></div></article>`;
+    return `<section class="recent"><h2 class="tall">${head.map((t) => `<span class="mask"><span>${t}</span></span>`).join(' ')}</h2>${card(l[0], true)}${l.length > 1 ? `<div class="recent2">${l.slice(1).map((p) => card(p, false)).join('')}</div>` : ''}</section>`;
   };
+  const pinTag = () => `<span class="pinned">${ICON.pin}Pinned</span>`;
   // the little drawings on a post's buttons (lines, no emoji)
   const ICON = {
     dots: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>',
@@ -237,9 +307,12 @@ window.UI = (() => {
     bin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
     share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>',
     photo: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>',
   };
   // a person at the top of a pop-up: their Discord picture or their first letter, their name, and a line under it (sub is HTML)
   const av = (name, img) => (img ? `<img class="av" src="${esc(img)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" aria-hidden="true">${esc(([...String(name || '?')][0] || '?').toUpperCase())}</span>`);
+  // the name of the one signed in, the way the site shows it: their accepted member card, else the name Discord shows
+  const myName = () => { const u = ME.user() || {}, c = [ME.player(), ME.card()].find((x) => x && x.status === 'accepted'); return (c && c.name) || u.shown || u.discord || ''; };
   const who = (name, sub, img) => `<div class="who">${av(name, img)}<div><b>${esc(name || '')}</b><small>${sub}</small></div></div>`;
   const drafts = {};   // Create post: what was typed and picked, per guild, until it is posted
   // the pop-up of a post's three dots (20 December 2026): Edit post (its title and text) or Delete post (asks first). One for the page,
@@ -277,10 +350,11 @@ window.UI = (() => {
     // a post without a picture of its own is text only; the two notes keep their game pictures. Beside a post's date its leader and officers
     // get three dots with Edit post and Delete post, and under it everyone gets Share (Alfred, 2026-12-20: "make a 3 dot button for edit
     // delete just like how facebook post are made"). Each button has an id, so the keyboard keeps its place when the posts are drawn again
-    const dots = (id) => `<div class="pmore"><button class="dots" type="button" id="pm-${id}" data-dots aria-haspopup="true" aria-expanded="false" aria-controls="pmenu-${id}" aria-label="Post options">${ICON.dots}</button>`
-      + `<div class="menu" id="pmenu-${id}" role="menu" aria-label="Post options" hidden><button type="button" role="menuitem" id="pe-${id}" data-edit>${ICON.pen}Edit post</button><button type="button" role="menuitem" id="pd-${id}" data-del>${ICON.bin}Delete post</button></div></div>`;
+    // Pin post (20 December 2026: "pin and unpin button should also appear here"): the pinned post comes first here and on the front page
+    const dots = (id, pinned) => `<div class="pmore"><button class="dots" type="button" id="pm-${id}" data-dots aria-haspopup="true" aria-expanded="false" aria-controls="pmenu-${id}" aria-label="Post options">${ICON.dots}</button>`
+      + `<div class="menu" id="pmenu-${id}" role="menu" aria-label="Post options" hidden><button type="button" role="menuitem" id="pp-${id}" data-pin>${ICON.pin}${pinned ? 'Unpin post' : 'Pin post'}</button><button type="button" role="menuitem" id="pe-${id}" data-edit>${ICON.pen}Edit post</button><button type="button" role="menuitem" id="pd-${id}" data-del>${ICON.bin}Delete post</button></div></div>`;
     const art = (it, big, can) => `<article class="post${it.p || !it.id ? '' : ' words'}"${it.id ? ` id="p-${esc(it.id)}"` : ''}>${it.p || !it.id ? `<div class="ph${it.p ? ' own' : ''}" data-cut${big ? '' : '="0.1"'}>${postPic(it.p, it.k, big)}</div>` : ''}`
-      + (it.at ? `<div class="phead">${postWhen(it.at, it.by)}${it.ed ? '<span class="edt">Edited</span>' : ''}${it.id && can ? dots(esc(it.id)) : ''}</div>` : '')
+      + (it.at ? `<div class="phead">${it.pin ? pinTag() : ''}${postWhen(it.at, it.by)}${it.ed ? '<span class="edt">Edited</span>' : ''}${it.id && can ? dots(esc(it.id), it.pin) : ''}</div>` : '')
       + `<h3 class="tall">${esc(it.t)}</h3><p>${esc(it.x)}</p>${it.a ? `<a class="textlink" href="${it.a[0]}">${esc(it.a[1])}</a>` : ''}`
       + (it.id ? `<div class="pbar"><button class="pact" type="button" id="ps-${esc(it.id)}" data-share>${ICON.share}<span>Share</span></button></div>` : '') + '</article>';
     const menuOf = (id) => { const a = document.getElementById('p-' + id); return a && list.contains(a) ? $('.menu', a) : null; };
@@ -298,6 +372,14 @@ window.UI = (() => {
       v._post = { id, kind }; v.dataset.back = '#pm-' + CSS.escape(id);
       popOpen(v); $(kind === 'edit' ? '#ne1' : '[data-close]', box).focus({ preventScroll: true });
     };
+    // Pin post / Unpin post: one pinned post a guild, so pinning one unpins the one before. It moves to the top, and the page goes there
+    const pinIt = async (id) => {
+      const p = NEWS.list(o.team).find((x) => x.id === id); if (!p) return;
+      const bad = await NEWS.pin(id, !p.pinned);
+      if (bad) { toast(bad, true); return; }
+      toast(p.pinned ? 'Post unpinned.' : 'Post pinned. It shows first here and on the front page.');
+      const a = document.getElementById('p-' + id); if (a && !p.pinned) lenis.scrollTo(a, { offset: -110, duration: 0.8 });
+    };
     // Share: a phone opens its own list (Messenger, Discord, ...); a computer copies the post's link, and the button says so for a moment
     const share = async (b, id) => {
       const p = NEWS.list(o.team).find((x) => x.id === id); if (!p) return;
@@ -308,11 +390,11 @@ window.UI = (() => {
     };
     const draw = () => {
       if (!root.isConnected) return;
-      const can = NEWS.can(o.team), posts = NEWS.list(o.team), notes = o.notes(), now = JSON.stringify([posts.map((p) => [p.id, p.big, p.by, p.title, p.text, p.edited || 0]), can, notes]);
+      const can = NEWS.can(o.team), posts = NEWS.list(o.team), notes = o.notes(), now = JSON.stringify([posts.map((p) => [p.id, p.big, p.by, p.title, p.text, p.edited || 0, !!p.pinned]), can, notes]);
       bar.hidden = !can; if (can) { const h = barHtml(); if (bar._h !== h) { bar._h = h; holdFocus(bar, () => { bar.innerHTML = h; }); } }
       if (now === sig) return; sig = now;
       const pics = newsArt(o.team);
-      const items = [...posts.map((p) => ({ id: p.id, at: p.at, by: p.by, t: p.title, x: p.text, p: p.bigUrl ? p : null, ed: !!p.edited })), ...notes.map((x, i) => ({ ...x, k: pics[i] }))];
+      const items = [...posts.map((p) => ({ id: p.id, at: p.at, by: p.by, t: p.title, x: p.text, p: p.bigUrl ? p : null, ed: !!p.edited, pin: !!p.pinned })), ...notes.map((x, i) => ({ ...x, k: pics[i] }))];
       let h = ''; for (let i = 0; i < items.length; i += 2) h += `<div class="grid">${art(items[i], true, can)}${items[i + 1] ? `<div class="side">${art(items[i + 1], false, can)}</div>` : ''}</div>`;
       holdFocus(list, () => { list.innerHTML = h; const m = menuAt && menuOf(menuAt); if (m) show(m, true); else menuAt = ''; });   // an open menu stays open
       if (seen) $$('.post[id]', list).forEach((a) => { if (!seen.has(a.id)) gsap.from(a, { y: 50, opacity: 0, duration: 0.9, ease: 'expo.out', clearProps: 'transform,opacity' }); }); // a post that just came
@@ -325,6 +407,7 @@ window.UI = (() => {
       const b = e.target.closest('button'), a = b && b.closest('.post[id]'); if (!a) return; const id = a.id.slice(2);
       if ('dots' in b.dataset) { const was = menuAt === id; shut(); const m = !was && menuOf(id); if (m) { show(m, true); menuAt = id; $('button', m).focus({ preventScroll: true }); } return; }
       if ('edit' in b.dataset || 'del' in b.dataset) { shut(true); pop(id, 'edit' in b.dataset ? 'edit' : 'del'); return; }   // (the keyboard is back on the dots first: the pop-up returns there)
+      if ('pin' in b.dataset) { shut(true); pinIt(id); return; }
       if ('share' in b.dataset) share(b, id);
     });
     const away = (e) => { if (!root.isConnected) { document.removeEventListener('click', away); return; } if (menuAt && !e.target.closest('.pmore')) shut(); };
@@ -341,7 +424,7 @@ window.UI = (() => {
     // this, a pop up", with Facebook's Create post): the bar opens the pop-up; Post wakes up once it has a title and some text. What was
     // typed and picked stays until it is posted, also when the pop-up is closed or the tab is built anew
     const draft = drafts[o.team] || (drafts[o.team] = { t: '', x: '', f: null, url: '' });
-    const poster = () => { const u = ME.user() || {}, c = [ME.player(), ME.card()].find((x) => x && x.status === 'accepted'); return (c && c.name) || u.shown || u.discord || ''; };
+    const poster = myName;
     const barHtml = () => { const n = poster(); return `${av(n, (ME.user() || {}).avatar)}<button class="mkb" type="button" id="mkopen" data-compose><span class="vh">Create post. </span>What's on your mind, ${esc(n)}?</button><button class="mkp" type="button" id="mkpic" data-compose="pic">${ICON.photo}<span>Photo</span></button>`; };
     const unpick = () => { if (draft.url) URL.revokeObjectURL(draft.url); draft.f = null; draft.url = ''; };
     const post = (f, say) => {
@@ -785,7 +868,7 @@ STORE.ready.then(function () {
         notes: () => { const g = GUILD.get(gid) || { name: '', at: 0 }, own = !!g.mine;
           return [{ at: g.at, t: own ? 'Schedule a guild war' : `Schedule a guild war with ${g.name}`, x: own ? 'Pick a guild and a day on the calendar. Once their leader confirms it, the war shows up here and on your Home tab for everyone to see.' : `Guild leaders can pick a day on the calendar. The leader of ${g.name} confirms it with you first, then the war goes up on this page for everyone to see.`, a: [own ? 'war' : `war?vs=${gid}`, 'Open the calendar'] },
             { at: g.at, t: 'Applications are open', x: `${g.name} takes new members of every class. Sign in with Discord, fill in the form, and its leader or one of their officers messages you. Still leveling? Apply anyway.`, a: [`guild?g=${gid}&amp;tab=apply`, `Apply to ${g.name}`] }]; } }) : null;
-      pics = gw ? UI.wall({ root: gw, pop: $('#light'), list: () => GUILD.photos(gid), can: () => GUILD.shares(gid), boss: () => !!(GUILD.get(gid) || {}).helps, add: (...a) => GALLERY.add(...a, gid), drop: GALLERY.drop, back: gw,
+      pics = gw ? UI.wall({ root: gw, pop: $('#light'), list: () => GUILD.photos(gid), can: () => GUILD.shares(gid), boss: () => !!(GUILD.get(gid) || {}).helps, add: (...a) => GALLERY.add(...a, gid), edit: GALLERY.edit, drop: GALLERY.drop, back: gw,
         none: (can) => { const g = GUILD.get(gid); return can ? 'No photos yet. Share the first one with <b>Add photos</b>.' : `No photos yet. The members of ${esc(g ? g.name : 'this guild')} will share them here.`; } }) : null;
     };
     const onSubmit = (e) => {

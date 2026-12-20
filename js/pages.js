@@ -197,7 +197,7 @@ STORE.ready.then(function () {
   /* ───────── gallery ───────── */
   if (page === 'gallery') {
     // the photos come from the database: our accepted members and our staff add them, only our leader and officers remove them (UI.wall)
-    const draw = UI.wall({ root: $('.wall').parentElement, pop: $('#light'), list: GALLERY.list, can: ME.shares, boss: ME.boss, add: (...a) => GALLERY.add(...a), drop: GALLERY.drop,
+    const draw = UI.wall({ root: $('.wall').parentElement, pop: $('#light'), list: GALLERY.list, can: ME.shares, boss: ME.boss, add: (...a) => GALLERY.add(...a), edit: GALLERY.edit, drop: GALLERY.drop,
       none: (can) => (can ? 'No photos yet. Share the first one with <b>Add photos</b>.' : 'No photos yet. Our members will share them here.') });
     document.addEventListener('store', draw);
   }

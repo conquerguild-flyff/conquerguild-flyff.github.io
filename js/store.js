@@ -297,17 +297,28 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   /* ───────── photo walls: the Gallery page (our accepted members and our staff add photos, only our leader and officers remove them)
      and each guild's Photos tab (the same with that guild's own members, leader and officers) ───────── */
   const pathOf = (url) => url.slice(PICS.length).split('?')[0];
+  const gname = () => 'g-' + [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const gfull = (r) => (r.bad === OFF || r.bad === SIGN || r.bad === ASBAD ? r.bad : 'That photo could not be saved. If you have shared a lot of photos already, ask an officer to remove an old one first.');
   const GALLERY = {
     list: () => snap.gallery.map(urls),
-    // big and small: the photo and a small copy for the wall, both already made small enough to keep. team: another guild's id for its
-    // Photos tab (none: our Gallery page). Answers '' or a sentence
-    add: async (big, small, w, h, team) => {
-      const nm = () => 'g-' + [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
-      const full = (r) => (r.bad === OFF || r.bad === SIGN || r.bad === ASBAD ? r.bad : 'That photo could not be saved. If you have shared a lot of photos already, ask an officer to remove an old one first.');
-      const a = await upload(nm(), big); if (a.bad) return full(a);
-      const b = await upload(nm(), small); if (b.bad) { unload(a.url); return full(b); }
-      const bad = await change('gallery_add', { p_big: pathOf(a.url), p_small: pathOf(b.url), p_w: w, p_h: h, ...(team && team !== 'conquer' ? { p_team: team } : {}) });
+    // big and small: the photo and a small copy for the wall, both already made small enough to keep. title: what it shows (48
+    // characters at most, 20 December 2026). team: another guild's id for its Photos tab (none: our Gallery page). Answers '' or a sentence
+    add: async (big, small, w, h, title, team) => {
+      const a = await upload(gname(), big); if (a.bad) return gfull(a);
+      const b = await upload(gname(), small); if (b.bad) { unload(a.url); return gfull(b); }
+      const bad = await change('gallery_add', { p_big: pathOf(a.url), p_small: pathOf(b.url), p_w: w, p_h: h, p_title: title || '', ...(team && team !== 'conquer' ? { p_team: team } : {}) });
       if (bad) { unload(a.url); unload(b.url); } return bad;
+    },
+    // Edit photo (20 December 2026): the member who shared it changes its title and, with pic ({ big, small, w, h }, made small enough
+    // already), its picture. The new files go up first; once the site has them, the old two are deleted. Answers '' or a sentence
+    edit: async (id, title, pic) => {
+      if (!pic) return change('gallery_edit', { p_id: id, p_title: title });
+      const p = [...snap.gallery, ...snap.guilds.flatMap((g) => g.photos || [])].find((x) => x.id === id && x.big);
+      const a = await upload(gname(), pic.big); if (a.bad) return gfull(a);
+      const b = await upload(gname(), pic.small); if (b.bad) { unload(a.url); return gfull(b); }
+      const bad = await change('gallery_edit', { p_id: id, p_title: title, p_big: pathOf(a.url), p_small: pathOf(b.url), p_w: pic.w, p_h: pic.h });
+      if (bad) { unload(a.url); unload(b.url); return bad; }
+      if (p) { unload(PICS + p.big); unload(PICS + p.small); } return '';
     },
     // takes it off the page, then its two files out of the storage (the server lets our staff delete them once it is off the page)
     drop: async (id) => { const p = [...snap.gallery, ...snap.guilds.flatMap((g) => g.photos || [])].find((x) => x.id === id && x.big); const bad = await change('gallery_drop', { p_id: id }); if (!bad && p) { unload(PICS + p.big); unload(PICS + p.small); } return bad; },
@@ -317,7 +328,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
      Its leader and officers post them, with a title, some text and, if they want, a picture of their own; everyone reads them, and its
      members get a notification (the database makes it) ───────── */
   const NEWS = {
-    list: (team) => ((!team || team === 'conquer' ? snap.news : (find(team) || {}).posts) || []).map((p) => (p.big && p.small ? urls(p) : p)), // newest first
+    // the pinned post first (20 December 2026: "pinned post will be on top of every post"), then the newest first
+    list: (team) => { const l = ((!team || team === 'conquer' ? snap.news : (find(team) || {}).posts) || []).map((p) => (p.big && p.small ? urls(p) : p)); return [...l.filter((p) => p.pinned), ...l.filter((p) => !p.pinned)]; },
     can: (team) => { if (!team || team === 'conquer') return ME.boss(); const g = find(team); return !!g && !!g.helps && g.status === 'approved' && g.full === 'yes'; }, // may post and remove
     // d: { title, text } and, for a picture, big and small (already made small enough to keep) with the big one's w and h. Answers '' or a sentence
     add: async (team, d) => {
@@ -336,6 +348,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     drop: async (id) => { const p = [...(snap.news || []), ...snap.guilds.flatMap((g) => g.posts || [])].find((x) => x.id === id && x.big); const bad = await change('news_drop', { p_id: id }); if (!bad && p) { unload(PICS + p.big); unload(PICS + p.small); } return bad; },
     // corrects its title and text (20 December 2026: the three dots, Edit post); the picture stays. Answers '' or a sentence
     edit: (id, title, text) => change('news_edit', { p_id: id, p_title: title, p_text: text }),
+    // Pin post (on) or Unpin post. One pinned post a guild: the server unpins the one before. Answers '' or a sentence
+    pin: (id, on) => change('news_pin', { p_id: id, p_on: !!on }),
     // Like (20 December 2026): on, or the like taken back. Shown at once, then told to the server. Answers '' or a sentence
     like: async (id, on) => {
       if (AS) return ASBAD;
