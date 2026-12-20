@@ -44,8 +44,9 @@ STORE.ready.then(function () {
   });
 
   /* the sliced title: a blade line runs through the word and follows the cursor */
-  window.cutTitle = (s) => {
-    const st = { c: 0.56, a: -5.2, gap: 0, len: 0 };
+  // o.zone: where the cursor is followed (a pop-up's own top part); o.delay: seconds before the cut. Gives back a function that cuts again.
+  window.cutTitle = (s, o = {}) => {
+    const st = { c: 0.56, a: -5.2, gap: 0, len: 0 }, wait = o.delay == null ? 0.75 : o.delay;
     const draw = () => {
       const w = s.offsetWidth, h = s.offsetHeight, d = Math.tan((st.a * Math.PI) / 180) * w * 0.56;
       s.style.setProperty('--yl', st.c * h - d + 'px'); s.style.setProperty('--yr', st.c * h + d + 'px');
@@ -53,13 +54,14 @@ STORE.ready.then(function () {
     };
     draw();
     const wide = () => Math.max(5, s.offsetWidth * 0.0105);
-    const tl = gsap.timeline({ delay: 0.75, onUpdate: draw });
-    tl.to(st, { len: 1, duration: 0.28, ease: 'power4.in' }).to(st, { gap: () => wide() * 2.3, duration: 0.16, ease: 'power3.out' }).to(st, { gap: wide, duration: 0.9, ease: 'elastic.out(1, 0.45)' });
+    const cut = () => gsap.timeline({ delay: wait, onUpdate: draw }).to(st, { len: 1, duration: 0.28, ease: 'power4.in' }).to(st, { gap: () => wide() * 2.3, duration: 0.16, ease: 'power3.out' }).to(st, { gap: wide, duration: 0.9, ease: 'elastic.out(1, 0.45)' });
+    let tl = cut();
     const toC = gsap.quickTo(st, 'c', { duration: 0.6, ease: 'power3.out', onUpdate: draw });
     const toA = gsap.quickTo(st, 'a', { duration: 0.8, ease: 'power3.out' });
-    const zone = s.closest('.hero, .head');
+    const zone = o.zone || s.closest('.hero, .head');
     let last = 0;
-    if (zone && matchMedia('(hover: hover)').matches) zone.addEventListener('pointermove', (e) => {
+    if (zone && matchMedia('(hover: hover)').matches) zone.addEventListener('pointermove', function move(e) {
+      if (!s.isConnected) { zone.removeEventListener('pointermove', move); return; }   // a word that was drawn anew: the new one listens now
       if (tl.isActive()) return;
       const r = s.getBoundingClientRect();
       const y = (e.clientY - r.top) / r.height, x = (e.clientX - r.left) / r.width;
@@ -67,10 +69,11 @@ STORE.ready.then(function () {
       const speed = Math.hypot(e.movementX, e.movementY), now = performance.now();
       if (speed > 55 && y > -0.1 && now - last > 500) { last = now; gsap.timeline({ onUpdate: draw }).to(st, { gap: wide() * 2.6, duration: 0.1 }).to(st, { gap: wide(), duration: 0.8, ease: 'elastic.out(1, 0.4)' }); }
     });
-    window.addEventListener('resize', () => { st.gap = wide(); draw(); });
+    window.addEventListener('resize', function size() { if (!s.isConnected) { window.removeEventListener('resize', size); return; } st.gap = wide(); draw(); });
     document.fonts && document.fonts.ready.then(draw);
+    return () => { tl.kill(); st.gap = 0; st.len = 0; draw(); tl = cut(); };
   };
-  $$('.slice').forEach(window.cutTitle);
+  $$('.slice').forEach((s) => window.cutTitle(s));
 
   /* the torch over the hero picture */
   const pic = $('.pic');

@@ -116,9 +116,9 @@ window.UI = (() => {
       front: (w, on, r) => (w ? `<div class="vs">${name(w.A.name)}<i class="tall">vs</i>${name(w.B.name)}</div><p class="on">${WAR.date(w.at)}</p>${brief(w)}<a class="whos" href="${link(w)}">${w.B.foe ? `${n(w, w.A)} from ${esc(w.A.name)} so far` : `${n(w, w.A)} against ${n(w, w.B)} so far`}. See who plays</a>`
         : r ? `<div class="vs">${name(r.A.name)}<i class="tall">vs</i>${name(r.B.name)}</div><p class="on">${esc(WAR.told(r))}, ${WAR.date(r.at)}</p><dl class="brief">${[r.A, r.B].map((g) => `<div><dt>MVP of ${esc(g.name)}</dt><dd>${esc(WAR.mvpOf(r, g.id) || 'Not named')}</dd></div>`).join('')}</dl><a class="whos" href="${link(r)}">See the war</a>` : '<p class="on">No guild war on the calendar right now.</p>'),
       also: (w, on, r) => { const l = others().slice(0, 3); return (w && r ? `<p class="alsot">Latest result</p><ul><li><a href="${link(r)}"><b>${esc(r.title)}</b>${esc(WAR.told(r))}${mvp(r) ? `. ${mvp(r)}` : ''}</a></li></ul>` : '') + (l.length ? `<p class="alsot">Also coming up</p><ul>${l.map((x) => `<li><a href="${link(x)}"><b>${esc(x.title)}</b>${WAR.date(x.at, { weekday: 'short', month: 'short', day: 'numeric' })}, ${WAR.clock(x.at)}</a></li>`).join('')}</ul>` : ''); },
-      pop: (w, on, r) => (w ? `${logo()}<p class="up">${on ? 'Guild war today' : 'Upcoming guild war'}</p>${vs(w) ? '<i class="tall">vs</i>' : ''}<div class="foe">${name(vs(w) ? vs(w).name : w.title)}</div><p class="on">${WAR.when(w.at)}</p>${r ? `<p class="on last">${last(r)}</p>` : ''}`
-        : r ? `${logo()}<p class="up">Guild war result</p>${vs(r) ? '<i class="tall">vs</i>' : ''}<div class="foe">${name(vs(r) ? vs(r).name : r.title)}</div><p class="on">${esc(WAR.told(r))}, ${WAR.date(r.at)}.${mvp(r) ? `<br>${mvp(r)}.` : ''}</p>`
-        : `${logo()}<p class="up">No guild war yet</p><i class="tall">vs</i><div class="foe"><b class="tall" style="--n:10">Your guild</b></div><p class="on">Want to be the next one?</p>`),
+      pop: (w, on, r) => (w ? `<p class="up">${on ? 'Guild war today' : 'Upcoming guild war'}</p>${vs(w) ? '<i class="tall">vs</i>' : ''}<div class="foe">${name(vs(w) ? vs(w).name : w.title)}</div><p class="on">${WAR.when(w.at)}</p>${on ? '' : '<p class="cd"><b class="tall" role="timer" data-count="all">00:00:00:00</b><span>to go</span></p>'}${r ? `<p class="on last">${last(r)}</p>` : ''}`
+        : r ? `<p class="up">Guild war result</p>${vs(r) ? '<i class="tall">vs</i>' : ''}<div class="foe">${name(vs(r) ? vs(r).name : r.title)}</div><p class="on">${esc(WAR.told(r))}, ${WAR.date(r.at)}.${mvp(r) ? `<br>${mvp(r)}.` : ''}</p>`
+        : `<p class="up">No guild war yet</p><i class="tall">vs</i><div class="foe"><b class="tall" style="--n:10">Your guild</b></div><p class="on">Want to be the next one?</p>`),
       big: (w, on, r) => (w ? `<div class="units">${['days', 'hours', 'minutes', 'seconds'].map((u, i) => `<div><b data-count="${i}">00</b><span>${u}</span></div>`).join('')}</div><p class="say">${on ? 'The guild war is today:' : 'until the next guild war:'} ${esc(w.title)}, ${WAR.when(w.at)}.${r ? `<span class="last">${last(r)} <a class="textlink" href="${link(r)}">See the war</a></span>` : ''}</p>`
         : r ? `<div class="res"><h2 class="tall" style="--n:${Math.max(7, WAR.told(r).length)}">${esc(WAR.told(r))}</h2></div><p class="say">${esc(r.title)}, ${WAR.date(r.at)}.${mvp(r) ? `<br>${mvp(r)}.` : ''}<br><a class="cta dark" href="${link(r)}">See the war</a></p>`
         : '<h2 class="tall">No war yet</h2><p class="say">Is your guild up for it?<br><a class="cta dark" href="war">Schedule a guild war</a></p>'),
@@ -129,7 +129,44 @@ window.UI = (() => {
     kinds.forEach((k) => window.addEventListener(k, wake, { passive: true })); };
   // and only when nothing else is open and nobody is typing
   const free = () => !$('.veil.on') && !$('.sheet.on') && !!$('.gate.open') && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
-  const bulletin = (v) => { popOpen(v); const box = $('.pop', v); box.tabIndex = -1; box.focus({ preventScroll: true }); gsap.from($$('.bout > *, .more > *', v), { y: 36, opacity: 0, duration: 0.7, ease: 'expo.out', stagger: 0.07, delay: 0.15, clearProps: 'transform,opacity' }); };
+  // The welcome pop-up of a front page, CONQUER's and every other guild's (Alfred, 2026-12-20: "change the pop up in front page ... to a
+  // welcome msg instead ... make it interesting ... put there recent announcement and event ... if there is pinned event you display
+  // that instead"). On top the welcome: a greeting by the clock of whoever reads it (by name once they are signed in), the guild's name
+  // cut by the blade (the cut follows the cursor), one line of a few that changes from visit to visit, and the guild's numbers. Under
+  // it the pinned post (else the newest), the guild war, and how to join.
+  let turn = 0; try { turn = (+localStorage.getItem('conquer-hello') || 0) + 1; localStorage.setItem('conquer-hello', turn); } catch { /* private window: the first line */ }
+  const LINES = {
+    us: ['We fly for fun, and we fight for fun too. Have a look around.', 'A casual Flyff Universe guild. Every class is welcome, and guild wars are always your choice.', 'Boss fights, friendly guild wars and good company. That is why we are here.'],
+    ours: ['Good to have you back. Here is what is new in the guild.', 'Glad you are here. Catch up on the news before you fly off.', 'Welcome home. Here is what is happening in the guild.'],
+    them: (g) => [`${g} is one of the guilds on the CONQUER site. Have a look around.`, `Meet the members of ${g}, read its news, or ask it for a guild war.`],
+    theirs: (g) => [`Good to have you back. Here is what is new in ${g}.`, `Glad you are here. Catch up on the news of ${g}.`],
+  };
+  const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
+  // el: the top part of the pop-up. o: { title: the guild's name, us: it is CONQUER, logo: its logo or shield, bg: its picture, mine: the reader belongs to it, nums: [[16, 'members'], ...] }
+  const hello = (el, o) => {
+    if (!el) return;
+    const u = ME.user(), who = (ME.player() || ME.card() || {}).name || (u && (u.shown || u.discord)) || 'adventurer', l = LINES[o.us ? (o.mine ? 'ours' : 'us') : (o.mine ? 'theirs' : 'them')], lines = typeof l === 'function' ? l(o.title) : l;
+    const say = `Welcome ${o.mine ? 'back ' : ''}to`, t = esc(o.title), nums = o.nums.filter(([n]) => n > 0), late = new Date().getHours() < 5;
+    const h = `<img class="bg" src="${esc(o.bg.src)}"${o.bg.set ? ` srcset="${o.bg.set}" sizes="100vw"` : ''} alt=""><div class="em">${o.logo}</div><div class="tx"><p class="hey">${greet()}, ${esc(who)}${late ? '?' : ''}</p>`
+      + `<h2 class="hw" id="news-t" aria-label="${say} ${t}"><span class="wt tall" aria-hidden="true">${say}</span><span class="tall slice" style="--n:${Math.max(7, [...o.title].length)}" aria-hidden="true"><span class="up">${t}</span><span class="lo">${t}</span><i class="edge"></i></span></h2>`
+      + `<p class="line">${esc(lines[turn % lines.length])}</p>${nums.length ? `<ul class="nums">${nums.map(([n, one, many]) => `<li><b class="tall" data-n="${n}">${n}</b>${n === 1 ? one : many}</li>`).join('')}</ul>` : ''}</div>`;
+    if (el._h === h) return; el._h = h; el.innerHTML = h;
+    el._cut = window.cutTitle($('.slice', el), { zone: el, delay: 0.45 });   // (drawn while the pop-up is open: the cut plays at once; else when it opens)
+  };
+  // the post in a welcome pop-up: the pinned one, else the newest (NEWS.list puts the pinned one first), with its own picture if it has one
+  const popPost = (team) => { const p = NEWS.list(team)[0]; if (!p) return ''; const t = String(p.text || '');
+    return `<div class="ask${p.bigUrl ? ' wpic' : ''}">${p.bigUrl ? `<div class="ph">${postPic(p, '', false)}</div>` : ''}<div class="tx"><div class="mt"><span class="lab">${p.pinned ? `${ICON.pin}Pinned announcement` : 'Latest announcement'}</span>${postWhen(p.at, p.by)}</div><h3 class="tall">${esc(p.title)}</h3><p>${esc(t.length > 180 ? t.slice(0, 177).trimEnd() + '...' : t)}</p><a class="cta bone" href="${team === 'conquer' ? 'events' : `guild?g=${team}&amp;tab=news`}#p-${esc(p.id)}">Read the post</a></div></div>`; };
+  const bulletin = (v) => {
+    popOpen(v); const box = $('.pop', v), hi = $('.hi', v); box.tabIndex = -1; box.focus({ preventScroll: true }); box.scrollTop = 0;
+    if (hi) {   // the welcome: the picture settles, the logo lands, the words rise, the blade cuts the name, the numbers count up
+      if (hi._cut) hi._cut();
+      gsap.from($$('.bg', hi), { scale: 1.16, duration: 1.8, ease: 'expo.out', clearProps: 'transform' });
+      gsap.from($$('.em > *', hi), { scale: 0.5, opacity: 0, duration: 0.8, ease: 'back.out(1.7)', delay: 0.12, clearProps: 'transform,opacity' });
+      gsap.from($$('.hey, .wt, .line, .nums > li', hi), { y: 26, opacity: 0, duration: 0.7, ease: 'expo.out', stagger: 0.07, delay: 0.2, clearProps: 'transform,opacity' });
+      $$('.nums b', hi).forEach((b) => { const n = +b.dataset.n, at = { v: 0 }; if (n > 1) gsap.to(at, { v: n, duration: 1.1, delay: 0.55, ease: 'power2.out', onUpdate: () => { b.textContent = Math.round(at.v); }, onComplete: () => { b.textContent = n; } }); });
+    }
+    gsap.from($$('.more > *', v), { y: 36, opacity: 0, duration: 0.7, ease: 'expo.out', stagger: 0.08, delay: hi ? 0.4 : 0.15, clearProps: 'transform,opacity' });
+  };
   // how big a chosen picture is ([0, 0] when this browser can not tell)
   const size = (file) => new Promise((ok) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { ok([im.naturalWidth, im.naturalHeight]); URL.revokeObjectURL(u); }; im.onerror = () => { ok([0, 0]); URL.revokeObjectURL(u); }; im.src = u; });
   // A photo wall with its pop-up: CONQUER's Gallery page and the Photos tab of every other guild (part 3, 19 December 2026). Whoever may
@@ -597,7 +634,7 @@ window.UI = (() => {
     bar.addEventListener('click', (e) => { const b = e.target.closest('[data-compose]'); if (b) compose(b.dataset.compose === 'pic'); });
     draw(); return draw;
   };
-  return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, holdFocus, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, wall, news, newsForm, recent, ago };
+  return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, holdFocus, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, hello, popPost, wall, news, newsForm, recent, ago };
 })();
 
 STORE.ready.then(function () {
@@ -895,9 +932,10 @@ STORE.ready.then(function () {
         + `<section class="flood"><div class="shot" data-cut data-slash><img loading="lazy" sizes="(max-width: 767px) 100vw, 56vw" src="${wp.src}" srcset="${wp.set}" alt=""></div><div class="say"><h2 class="tall">${mask('Guild', 'war')}</h2><div class="fight" data-fill="fight" data-rise></div><p data-rise>${own ? 'Pick a guild and a day on the calendar. Once their leader confirms it, the war is announced right here.' : `Both guild leaders agree on the day first. Pick one on the calendar. Once the leader of ${esc(g.name)} confirms it, the war is announced right here.`}</p><a class="cta dark" href="${own ? 'war' : `war?vs=${gid}`}" data-rise>${own ? 'Schedule a guild war' : 'Schedule a war with this guild'}</a><div class="also" data-fill="also"></div></div></section>`
         + `<section class="join"><div><h2 class="tall h2">${mask('How to join')}</h2><ol><li data-rise><b>Sign in and fill in the form</b>One click with Discord, then your character, your level, and a few words about you.</li><li data-rise="0.08"><b>The leader or an officer reads it</b>The leader of ${esc(g.name)} or one of their officers answers you on Discord.</li><li data-rise="0.16"><b>Get invited in game</b>Log in, accept the guild invite, and say hi.</li></ol><a class="cta" href="${ap}" data-rise>Apply to ${esc(g.name)}</a></div><img class="champ" data-j="${j}" src="img/c/${j}.webp" width="${CHAMPS[j]}" height="1100" loading="lazy" alt="${/^[AEIOU]/.test(jobs[j].name) ? 'An' : 'A'} ${jobs[j].name}"></section>`; };
     // the news pop-up under its war part: the newest post (or, without one, the calendar), and the Apply tab
-    const more = (g, own) => { const p = post(g), t = p ? String(p.text || '') : '';
-      return (p ? `<div class="ask"><h3 class="tall">${esc(p.title)}</h3><p>${esc(t.length > 180 ? t.slice(0, 177).trimEnd() + '...' : t)}</p><a class="cta bone" href="guild?g=${gid}&amp;tab=news#p-${esc(p.id)}">Read the news</a></div>`
-        : `<div class="ask"><h3 class="tall">${own ? 'Schedule a guild war' : `Schedule a guild war with ${esc(g.name)}`}</h3><p>${own ? 'Pick a guild and a day on the calendar. Their leader confirms it with you.' : `Guild leaders: pick a day on the calendar. The leader of ${esc(g.name)} confirms it with you.`}</p><a class="cta bone" href="${own ? 'war' : `war?vs=${gid}`}">Open the calendar</a></div>`)
+    const more = (g, own) => { const x = wars();
+      return (UI.popPost(gid)
+        || `<div class="ask"><h3 class="tall">${own ? 'Schedule a guild war' : `Schedule a guild war with ${esc(g.name)}`}</h3><p>${own ? 'Pick a guild and a day on the calendar. Their leader confirms it with you.' : `Guild leaders: pick a day on the calendar. The leader of ${esc(g.name)} confirms it with you.`}</p><a class="cta bone" href="${own ? 'war' : `war?vs=${gid}`}">Open the calendar</a></div>`)
+        + `<div class="bout"${x.w && !x.on ? ` data-at="${x.w.at}"` : ''}>${GV.pop(x.w, x.on, x.r)}</div>`
         + `<div class="hire"><h3 class="tall">Applications are open</h3><p>Players apply to ${esc(g.name)} right here, on its Apply tab.</p><a class="textlink" href="guild?g=${gid}&amp;tab=apply">Apply to ${esc(g.name)}</a></div>`; };
     const warBg = (g) => { const c = COLORS[g.color] || COLORS.violet; return `;--gw:${c[1] === '#fff' ? c[0] : `color-mix(in srgb, ${c[0]} 36%, #12071f)`}`; }; // the Guild war panel: the guild's colour, darker when it is a light one
     const put = (el, h) => { if (el._h !== h) { el._h = h; holdFocus(el, () => { el.innerHTML = h; }); } }; // only when it changed: a part that did not change is left alone
@@ -987,7 +1025,9 @@ STORE.ready.then(function () {
       if (isFront(g)) { // the parts that are not in the page body: the war in the opening picture, the news pop-up, who shows under Leader and officers
         const cr = $('.crew', box); if (cr) cr.hidden = !own && !GUILD.team(gid).some((m) => m.role);
         const nb = $('[data-news]', head); if (nb) nb.hidden = !hasNews(g);
-        const x = wars(), nv = $('#news'), pop = $('[data-gpop]'), mo = $('[data-gmore]'); if (nv) nv.style.cssText = tint(g) + warBg(g); if (pop) put(pop, GV.pop(x.w, x.on, x.r)); if (mo) put(mo, more(g, own));
+        const x = wars(), nv = $('#news'), mo = $('[data-gmore]'); if (nv) nv.style.cssText = tint(g) + warBg(g); if (mo) put(mo, more(g, own));
+        if (nv) { const c = ME.card(), mine = !!(g.mine || g.helps || (c && c.team === gid && c.status === 'accepted')), fought = [...WAR.confirmed(), ...WAR.past()].filter((w) => WAR.has(w, gid) && WAR.winner(w)).length;   // its welcome
+          UI.hello($('[data-hello]', nv), { title: g.name, logo: crest(g), bg: scene(g.banner), mine, nums: [[GUILD.team(gid).length, 'member', 'members'], [fought, 'guild war fought', 'guild wars fought']] }); }
         const ch = $('.join .champ', box), j = champ(); if (ch && ch.dataset.j !== j) { ch.dataset.j = j; ch.src = `img/c/${j}.webp`; ch.width = CHAMPS[j]; ch.alt = `${/^[AEIOU]/.test(jobs[j].name) ? 'An' : 'A'} ${jobs[j].name}`; }
         if (!x.on) tick();
       }

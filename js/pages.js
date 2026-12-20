@@ -47,14 +47,15 @@ STORE.ready.then(function () {
     // latest news: opens by itself once per visit, after the first sign of life (never on top of a page nobody touched yet)
     const news = $('#news'); let seen = false; try { seen = sessionStorage.getItem('conquer-news'); } catch { /* fine */ }
     const show = () => UI.bulletin(news);
-    // its newest news post, when there is one, in place of the calendar (the same as on every guild's front page)
+    // our pinned post (else our newest), when there is one, in place of the calendar (the same as on every guild's front page)
     const ask = () => $('.more .ask', news), cal = ask() ? ask().outerHTML : ''; let was = cal;
-    const newest = () => {
-      const p = NEWS.list('conquer')[0], t = p ? String(p.text || '') : '', a = ask();
-      const h = p ? `<div class="ask"><h3 class="tall">${esc(p.title)}</h3><p>${esc(t.length > 180 ? t.slice(0, 177).trimEnd() + '...' : t)}</p><a class="cta bone" href="events#p-${esc(p.id)}">Read the news</a></div>` : cal;
-      if (a && h !== was) { was = h; a.outerHTML = h; }
-    };
+    const newest = () => { const a = ask(), h = UI.popPost('conquer') || cal; if (a && h !== was) { was = h; a.outerHTML = h; } };
     newest(); document.addEventListener('store', newest);
+    // the welcome on top of it: for whoever reads it, with our numbers (members, guilds on this site with us, guild wars with a result)
+    const hello = () => UI.hello($('[data-hello]', news), { title: 'CONQUER', us: true, logo: '<img src="img/logo-l.webp" alt="" width="625" height="640">', bg: { src: 'img/hero-1800.webp', set: 'img/hero-900.webp 900w, img/hero-1800.webp 1800w' },
+      mine: ME.boss() || (ME.player() || {}).status === 'accepted',
+      nums: [[TEAM.list().length, 'member', 'members'], [GUILD.list().length + 1, 'guild on this site', 'guilds on this site'], [[...WAR.confirmed(), ...WAR.past()].filter((w) => WAR.has(w, 'conquer') && WAR.winner(w)).length, 'guild war fought', 'guild wars fought']] });
+    hello(); document.addEventListener('store', hello);
     $('[data-news]').addEventListener('click', show);
     if (!seen && !STORE.justIn) UI.soon(() => { if (!UI.free()) return; try { sessionStorage.setItem('conquer-news', '1'); } catch { /* fine */ } show(); });
   }

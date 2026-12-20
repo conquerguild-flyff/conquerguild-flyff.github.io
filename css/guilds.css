@@ -581,7 +581,9 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
 .gfront > #edit { padding-top: calc(30 * var(--u)); }
 .gnews .bout { background: var(--gw, var(--violet)); }
 .gnews .bout::before { background: rgba(10, 4, 20, 0.28); }
-.gnews .bout .cr.sh { --cs: 170px; justify-self: center; grid-row: 1 / 5; }
+.gnews .hi::before { background: linear-gradient(100deg, rgba(14, 6, 26, 0.97) 0%, color-mix(in srgb, var(--gw, var(--violet)) 58%, rgba(14, 6, 26, 0.92)) 52%, color-mix(in srgb, var(--gw, var(--violet)) 62%, transparent) 100%); }
+.gnews .hi::after { background: color-mix(in srgb, var(--gc, var(--violet)) 30%, transparent); }
+.gnews .hi .hey, .gnews .ask .lab { color: color-mix(in srgb, var(--gc, var(--violet)) 45%, #fff); }
 @media (max-width: 767px) {
   .head.ghead.big { height: min(150vw, calc(100svh - 60px)); --cs: 25vw; }
   .ghead.big .count { top: 118px; }
@@ -589,7 +591,6 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
   .gfront > .gpad { padding: 28px var(--pad) 0; }
   .gfront .strip { margin-top: 28px; }
   .gfront .about { padding-top: 64px; }
-  .gnews .bout .cr.sh { --cs: 28vw; grid-row: 1 / 4; }
 }
 
 /* part 4 (19 December 2026): one look for every guild. A guild's News and events tab is CONQUER's News and events page, and its Apply tab is
