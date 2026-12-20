@@ -115,7 +115,6 @@ STORE.ready.then(function () {
     $$('.mask', scope).forEach((m) => { const i = [...m.parentNode.children].filter((c) => c.classList.contains('mask')).indexOf(m); gsap.from(m.firstElementChild, { yPercent: 118, duration: 1.1, ease: 'expo.out', delay: (onScreen(m) ? WAIT : 0) + i * 0.1, scrollTrigger: { trigger: m, start: 'top 96%' } }); });
     $$('[data-rise]', scope).forEach((el) => gsap.from(el, { y: 34, opacity: 0, duration: 1, ease: 'expo.out', delay: (onScreen(el) ? WAIT : 0) + Number(el.dataset.rise || 0), scrollTrigger: { trigger: el, start: 'top 95%' } }));
     $$('[data-cut]', scope).forEach((el) => gsap.fromTo(el, { clipPath: CUT0 }, { clipPath: CUT1, duration: 1.15, ease: 'expo.inOut', delay: (onScreen(el) ? WAIT : 0) + Number(el.dataset.cut || 0), clearProps: 'clipPath', scrollTrigger: { trigger: el, start: 'top 88%' } }));
-    $$('[data-drift]', scope).forEach((el) => gsap.fromTo(el, { yPercent: -4 }, { yPercent: 4, ease: 'none', scrollTrigger: { trigger: el.parentNode, start: 'top bottom', end: 'bottom top', scrub: true } }));
   };
   // call after the page's own script has filled its lists
   window.begin = () => {
@@ -130,7 +129,13 @@ STORE.ready.then(function () {
   let opener = null;
   window.popOpen = (v) => { opener = document.activeElement; v.classList.add('on'); lenis.stop(); const f = $('.x', v); f && f.focus({ preventScroll: true }); };
   window.popClose = (v) => { v.classList.remove('on'); lenis.start(); const b = opener && opener.isConnected ? opener : v.dataset.back && document.querySelector(v.dataset.back); if (b) b.focus({ preventScroll: true }); };
-  $$('.veil').forEach((v) => v.addEventListener('click', (e) => { if (e.target === v || e.target.closest('.x')) window.popClose(v); }));
+  // the dark part closes it only when the press began there too: text selected with the mouse and let go outside the card used to close
+  // the pop-up and lose what was typed (20 December 2026). A click made by code, or by the keyboard, has no press and counts as before
+  let pressed = null;
+  document.addEventListener('pointerdown', (e) => { pressed = e.target; }, true);
+  document.addEventListener('click', () => { pressed = null; });
+  window.veilHit = (e, v) => e.target === v && (!pressed || pressed === v);
+  $$('.veil').forEach((v) => v.addEventListener('click', (e) => { if (window.veilHit(e, v) || e.target.closest('.x')) window.popClose(v); }));
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') $$('.veil.on').forEach(window.popClose);
     if (e.key !== 'Tab') return; const v = $$('.veil.on').pop(); if (!v) return; // Tab goes round inside the open pop-out, not to the page behind it
@@ -139,7 +144,6 @@ STORE.ready.then(function () {
     if (!v.contains(a) || (e.shiftKey ? a === first : a === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus({ preventScroll: true }); }
   });
 
-  window.nextAt = (day, hour) => { const ph = new Date(Date.now() + 8 * 36e5); const t = new Date(Date.UTC(ph.getUTCFullYear(), ph.getUTCMonth(), ph.getUTCDate() + ((day - ph.getUTCDay() + 7) % 7), hour)); if (t <= ph) t.setUTCDate(t.getUTCDate() + 7); return t.getTime() - 8 * 36e5; };
   const two = (n) => String(n).padStart(2, '0');
   /* countdown to the next confirmed guild war, or to the time in the nearest data-at */
   let started = '';

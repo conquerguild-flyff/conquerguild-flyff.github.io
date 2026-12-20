@@ -144,8 +144,9 @@ window.UI = (() => {
   // Only the wall's leader and officers remove photos, as before.
   // o: { root, pop (#light), list(), can() (may add), boss() (may remove), add(big, small, w, h, title), edit(id, title, pic), drop(id), back, none(can) }
   const TMAX = 48;
-  const tbox = (id, label) => `<div class="tl"><label class="vh" for="${id}">${label}</label><input id="${id}" type="text" maxlength="${TMAX}" autocomplete="off" placeholder="Title"><span class="n" aria-hidden="true">0/${TMAX}</span></div>`;
-  const count = (el) => { const n = $('.n', el.parentElement); if (n) n.textContent = `${[...el.value].length}/${TMAX}`; };
+  const tbox = (id, label) => `<div class="tl"><label class="vh" for="${id}">${label}</label><input id="${id}" type="text" maxlength="${TMAX * 2}" autocomplete="off" placeholder="Title"><span class="n" aria-hidden="true">0/${TMAX}</span></div>`;
+  // (the box itself lets through twice as many, since a browser counts an emoji or a fancy letter as two: the cut is made here, by real letters)
+  const count = (el) => { let c = [...el.value]; if (c.length > TMAX) { c = c.slice(0, TMAX); el.value = c.join(''); } const n = $('.n', el.parentElement); if (n) n.textContent = `${c.length}/${TMAX}`; };
   // a picked file made small enough to keep: the photo and a small copy for the wall, and its size after shrinking
   const made = async (f) => { const [w, h] = await size(f), k = Math.min(1, 1600 / Math.max(w, h, 1)); return { big: await shrink(f, 1600, false), small: await shrink(f, 640, false), w: Math.round(w * k), h: Math.round(h * k) }; };
   const wall = (o) => {
@@ -157,11 +158,13 @@ window.UI = (() => {
     const sure = (on) => { const p = list[i] || {}; $('[data-ed]', rm).hidden = on || !p.mine; $('[data-rm]', rm).hidden = on || !o.boss(); $('[data-sure]', rm).hidden = !on; $('[data-keep]', rm).hidden = !on; };
     const by = (p) => p.by || 'a member';
     const alt = (p) => p.title || `Photo shared by ${by(p)}`;
-    const show = (k) => {
+    const show = (k, same) => {   // same: the open photo again, because the wall changed behind it
       if (!list.length) return popClose(pop);
       i = (k + list.length) % list.length; const p = list[i];
       img.src = p.bigUrl; img.alt = alt(p); tt.textContent = p.title || ''; tt.hidden = !p.title; cap.textContent = `Shared by ${by(p)}, ${i + 1} of ${list.length}`;
-      rm.hidden = !(o.boss() || p.mine); sure(false); img.style.animation = 'none'; void img.offsetWidth; img.style.animation = '';
+      rm.hidden = !(o.boss() || p.mine);
+      if (same) { sure(!$('[data-sure]', rm).hidden && o.boss()); return undefined; }   // an officer deciding "Yes, remove it" is not sent back to the start
+      sure(false); img.style.animation = 'none'; void img.offsetWidth; img.style.animation = '';
       return undefined;
     };
     // Edit photo: the pop-up of Edit post, with its title and its picture (pick another one to put in its place)
@@ -195,16 +198,17 @@ window.UI = (() => {
     const addPop = (files) => {
       const v = newsPop(), box = $('.npb', v), u = ME.user() || {};
       const rows = files.map((f) => ({ f, url: URL.createObjectURL(f), t: '' }));
-      box.innerHTML = `<form class="f mkf" novalidate>${who(myName(), rows.length === 1 ? 'Everyone can see it.' : 'Everyone can see them.', u.avatar)}<div class="prows"></div><p class="hint">Give each photo a title: what it shows.</p><button class="cta" type="submit" disabled></button><p class="said" role="status" hidden></p></form>`;
+      box.innerHTML = `<form class="f mkf" novalidate>${who(myName(), rows.length === 1 ? 'Everyone can see it.' : 'Everyone can see them.', u.avatar)}<div class="prows"></div><p class="hint"></p><button class="cta" type="submit" disabled></button><p class="said" role="status" hidden></p></form>`;
       const f = $('form', box), pr = $('.prows', f), go = $('[type=submit]', f);
       const fill = () => { go.disabled = !rows.length || rows.some((r) => !r.t.trim()); go.textContent = rows.length === 1 ? 'Add photo' : `Add ${rows.length} photos`; };
       const lay = () => {
         $('#npop-t', v).textContent = rows.length === 1 ? 'Add photo' : 'Add photos';
+        $('.hint', f).textContent = rows.length === 1 ? 'Give the photo a title: what it shows.' : 'Give each photo a title: what it shows.';
         pr.innerHTML = rows.map((r, k) => `<div class="prow"><img src="${r.url}" alt="${rows.length === 1 ? 'The photo you picked' : `Photo ${k + 1} you picked`}">${tbox('pt' + k, rows.length === 1 ? 'Title' : `Title of photo ${k + 1}`)}${rows.length > 1 ? `<button class="unpick" type="button" data-r="${k}" aria-label="Leave out photo ${k + 1}">&times;</button>` : ''}</div>`).join('');
         rows.forEach((r, k) => { const el = $('#pt' + k, pr); el.value = r.t; count(el); }); fill();
       };
       lay();
-      pr.addEventListener('input', (e) => { const m = /^pt(\d+)$/.exec(e.target.id || ''); if (!m || !rows[+m[1]]) return; rows[+m[1]].t = e.target.value; count(e.target); fill(); });
+      pr.addEventListener('input', (e) => { const m = /^pt(\d+)$/.exec(e.target.id || ''); if (!m || !rows[+m[1]]) return; count(e.target); rows[+m[1]].t = e.target.value; fill(); });
       pr.addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b) return; const k = +b.dataset.r, [r] = rows.splice(k, 1); if (r) URL.revokeObjectURL(r.url); lay(); const nx = $('#pt' + Math.min(k, rows.length - 1), pr); if (nx) nx.focus(); });
       const job = { kind: 'photos', save: (ff, sayp) => {
         const empty = rows.findIndex((r) => !r.t.trim()); if (empty >= 0) { sayp(rows.length === 1 ? 'A photo needs a title.' : 'Each photo needs a title.'); $('#pt' + empty, pr).focus(); return; }
@@ -256,7 +260,7 @@ window.UI = (() => {
       wl.innerHTML = list.map((p, k) => `<button type="button" data-k="${k}" data-id="${esc(p.id)}" aria-label="Open ${p.title ? `&quot;${esc(p.title)}&quot;,` : 'the photo'} shared by ${esc(by(p))}"><img src="${esc(p.smallUrl)}"${p.w && p.h ? ` width="${p.w}" height="${p.h}"` : ''} alt="${esc(alt(p))}" loading="lazy">${p.title ? `<span class="cap">${esc(p.title)}</span>` : ''}</button>`).join('');
       none.hidden = !!list.length; wl.classList.add('on');
       none.innerHTML = o.none(can);
-      if (open) { const k = list.findIndex((p) => p.id === open); if (k < 0) popClose(pop); else show(k); } // someone removed it, or the list moved
+      if (open) { const k = list.findIndex((p) => p.id === open); if (k < 0) popClose(pop); else show(k, true); } // someone removed it, or the list moved
       if (first && list.length) { first = false; gsap.from($$('button', wl), { y: 60, opacity: 0, duration: 0.9, ease: 'expo.out', stagger: 0.04, delay: 0.3, clearProps: 'transform,opacity' }); }
       ScrollTrigger.refresh();
     };
@@ -328,11 +332,12 @@ window.UI = (() => {
     document.body.append(v); npop = v;
     const say = (t, ok) => { const s = $('.said', v); if (s) { s.hidden = !t; s.textContent = t; s.classList.toggle('bad', !ok); } };   // ok: a step on the way (Saving your picture...)
     v.addEventListener('click', (e) => {
-      if (e.target === v || e.target.closest('.x, [data-close]')) { popClose(v); return; }
+      if (veilHit(e, v) || e.target.closest('.x, [data-close]')) { popClose(v); return; }
       const y = e.target.closest('[data-yes]'), x = v._post; if (!y || !x) return;
+      const here = () => v._post === x && v.classList.contains('on');   // still this pop-up (closed meanwhile, or open for something else: its answer goes to a toast)
       busy(y, async () => {
-        if (x.kind === 'kdel') { const bad = await NEWS.dropComment(x.cid); if (bad) { say(bad); return; } popClose(v); toast('Comment deleted.'); return; }
-        const bad = await NEWS.drop(x.id); if (bad) { say(bad); return; } v.dataset.back = '.nlist'; popClose(v); toast('Post deleted.');
+        if (x.kind === 'kdel') { const bad = await NEWS.dropComment(x.cid); if (bad) { if (here()) say(bad); else toast(bad, true); return; } if (here()) popClose(v); toast('Comment deleted.'); return; }
+        const bad = await NEWS.drop(x.id); if (bad) { if (here()) say(bad); else toast(bad, true); return; } if (here()) { v.dataset.back = '.nlist'; popClose(v); } toast('Post deleted.');
       });
     });
     v.addEventListener('submit', (e) => {
@@ -340,7 +345,8 @@ window.UI = (() => {
       if (x.save) { x.save(f, say); return; }   // Create post: the page that opened it posts it (its guild, the picture)
       const t = $('#ne1', f).value.trim(), b = $('#ne2', f).value.trim();
       if (!t || !b) { say('A post needs a title and some text.'); $(t ? '#ne2' : '#ne1', f).focus(); return; }
-      busy($('[type=submit]', f), async () => { const bad = await NEWS.edit(x.id, t, b); if (bad) { say(bad); return; } popClose(v); toast('Post updated.'); });
+      const here = () => v._post === x && v.classList.contains('on');
+      busy($('[type=submit]', f), async () => { const bad = await NEWS.edit(x.id, t, b); if (bad) { if (here()) say(bad); else toast(bad, true); return; } if (here()) popClose(v); toast('Post updated.'); });
     });
     return v;
   };
@@ -356,9 +362,11 @@ window.UI = (() => {
     let list = $('.nlist', root); if (!list) { list = document.createElement('div'); list.className = 'nlist'; root.append(list); }
     if (!$('.mkbar', root)) list.insertAdjacentHTML('beforebegin', newsForm);
     const bar = $('.mkbar', root), born = performance.now();
-    let sig = '', seen = null, jumped = false, menuAt = '';   // menuAt: the id of the open menu (a post's three dots or a comment's)
-    let editing = '', told = { id: '' }, toldT = 0, heard = null;      // the comment being corrected; a sentence under one post; the comments already there
-    const open = new Set(), going = new Set();                         // posts with all their comments shown; a like or a comment on its way
+    // kept for the guild, not for this drawing of it: a guild's tab is built anew when its leader changes its name, colour or logo
+    const keep = drafts[o.team] || (drafts[o.team] = { t: '', x: '', f: null, url: '' });
+    let sig = '', seen = null, jumped = !!keep.jumped, menuAt = '';   // menuAt: the id of the open menu (a post's three dots or a comment's)
+    let editing = keep.editing || '', told = { id: '' }, toldT = 0, heard = null;      // the comment being corrected; a sentence under one post; the comments already there
+    const open = keep.open || (keep.open = new Set()), going = new Set();                         // posts with all their comments shown; a like or a comment on its way
     list.tabIndex = -1;   // where the keyboard goes after a post is deleted
     // a post without a picture of its own is text only; the two notes keep their game pictures. Beside a post's date its leader and officers
     // get three dots with Edit post and Delete post (Alfred, 2026-12-20: "make a 3 dot button for edit delete just like how facebook post
@@ -379,17 +387,17 @@ window.UI = (() => {
       + `<div class="menu" id="kmenu-${c}" role="menu" aria-label="Comment options" hidden>${mine ? `<button type="button" role="menuitem" id="ke-${c}" data-kedit>${ICON.pen}Edit comment</button>` : ''}<button type="button" role="menuitem" id="kd-${c}" data-kdel>${ICON.bin}Delete comment</button></div></div>`;
     const cmt = (k, staff) => {
       const c = esc(k.id);
-      if (editing === k.id) return `<div class="cmt" id="k-${c}"><form class="ce" data-ce novalidate><label class="vh" for="ce-${c}">Correct your comment</label><textarea id="ce-${c}" rows="2" maxlength="500">${esc(k.text)}</textarea><div class="acts"><button class="textlink" type="submit">Save</button><button class="textlink" type="button" data-kcancel>Cancel</button></div><p class="said bad" role="alert" hidden></p></form></div>`;
+      if (editing === k.id) return `<div class="cmt ed" id="k-${c}"><form class="ce" data-ce novalidate><label class="vh" for="ce-${c}">Correct your comment</label><textarea id="ce-${c}" rows="2" maxlength="500">${esc(k.text)}</textarea><div class="acts"><button class="textlink" type="submit">Save</button><button class="textlink" type="button" data-kcancel>Cancel</button></div><p class="said bad" role="alert" hidden></p></form></div>`;
       return `<div class="cmt" id="k-${c}"><div class="cb"><b>${esc(k.by)}</b><p>${esc(k.text)}</p></div>${k.mine || staff ? kdots(c, k.mine) : ''}<div class="cmeta"><time datetime="${new Date(k.at).toISOString()}" data-ago="${k.at}">${ago(k.at)}</time>${k.edited ? '<span>Edited</span>' : ''}</div></div>`;
     };
     const line = (p, at) => (told.id === p.id && (told.at || '') === at ? `<p class="said ptell${told.bad ? ' bad' : ''}" role="${told.bad ? 'alert' : 'status'}">${told.h}</p>` : '');
     const foot = (p) => {
-      const id = esc(p.id), me = ME.cname(), staff = NEWS.can(o.team), lk = p.likes || 0, n = p.ncom || 0, l = p.talk || [], cut = open.has(p.id) ? 0 : Math.max(0, l.length - LAST);
+      const id = esc(p.id), me = ME.cname(), staff = NEWS.can(o.team), lk = p.likes || 0, n = p.ncom || 0, l = p.talk || [], ei = l.findIndex((k) => k.id === editing), cut = open.has(p.id) ? 0 : Math.min(Math.max(0, l.length - LAST), ei < 0 ? Infinity : ei);   // (never cut past a comment being corrected)
       return (lk || n ? `<div class="pcount"><span>${lk ? `${ICON.like}${lk} ${lk === 1 ? 'like' : 'likes'}` : ''}</span>${n ? `<button type="button" id="pn-${id}" data-more>${n} ${n === 1 ? 'comment' : 'comments'}</button>` : ''}</div>` : '')
         + `<div class="pbar"><button class="pact${p.liked ? ' on' : ''}" type="button" id="pl-${id}" data-like aria-pressed="${p.liked ? 'true' : 'false'}">${ICON.like}<span>Like</span></button>`
         + `<button class="pact" type="button" id="pc-${id}" data-talk>${ICON.talk}<span>Comment</span></button><button class="pact" type="button" id="ps-${id}" data-share>${ICON.share}<span>Share</span></button></div>`
         + line(p, '')
-        + `<div class="talk">${cut ? `<button class="more" type="button" id="pv-${id}" data-more>View ${cut} more ${cut === 1 ? 'comment' : 'comments'}</button>` : ''}${l.slice(cut).map((k) => cmt(k, staff)).join('')}`
+        + `<div class="talk">${cut ? `<button class="vmore" type="button" id="pv-${id}" data-more>View ${cut} more ${cut === 1 ? 'comment' : 'comments'}</button>` : ''}${l.slice(cut).map((k) => cmt(k, staff)).join('')}`
         + (me ? `<form class="cw" data-cw novalidate><label class="vh" for="cw-${id}">Write a comment</label><textarea id="cw-${id}" rows="1" maxlength="500" placeholder="Comment as ${esc(me)}"></textarea><button class="cta small" type="submit">Post</button></form>${line(p, 'box')}` : '') + '</div>';
     };
     const fsig = (p) => JSON.stringify([p.likes || 0, !!p.liked, p.ncom || 0, p.talk || null, ME.cname(), NEWS.can(o.team), open.has(p.id), (p.talk || []).some((k) => k.id === editing) ? editing : '', told.id === p.id ? told : '']);
@@ -397,12 +405,32 @@ window.UI = (() => {
     const show = (m, on) => { m.hidden = !on; const d = $('[data-dots]', m.parentElement); if (d) d.setAttribute('aria-expanded', String(on)); };
     const shut = (back) => { const m = menuOf(menuAt); menuAt = ''; if (!m) return; show(m, false); if (back) $('[data-dots]', m.parentElement).focus({ preventScroll: true }); };
     // the likes and comments of each post, drawn anew only where something changed (what someone is typing stays, and an open menu)
+    // drawn again around the box someone is typing in: that box stays the very same one, with the keyboard in it (20 December 2026: a
+    // phone closes its keyboard, and drops the word being typed, when the box under it is replaced). Its neighbours are replaced level
+    // by level, from the post's foot down to the box's own form; no such box in the new drawing: everything is replaced, as before
+    const redraw = (f, html) => {
+      const a = document.activeElement, live = a && a.tagName === 'TEXTAREA' && f.contains(a) ? a.closest('form') : null;
+      const t = document.createElement('div'); if (live) t.innerHTML = html;
+      const twin = !live ? null : live.matches('.cw') ? $('form.cw', t) : live.parentElement.id ? $(`#${CSS.escape(live.parentElement.id)} > form.ce`, t) : null;
+      const up = (el, top) => { const l = []; for (let n = el; n && n !== top; n = n.parentElement) l.unshift(n); return l; };
+      const A = twin ? up(live, f) : [], B = twin ? up(twin, t) : [];
+      if (!twin || A.length !== B.length || A.some((n, k) => n.tagName !== B[k].tagName || n.className !== B[k].className)) { f.innerHTML = html; return; }
+      let L = f, M = t;
+      A.forEach((l, k) => {
+        const m = B[k]; let before = true;
+        [...L.childNodes].forEach((n) => { if (n !== l) n.remove(); });
+        [...M.childNodes].forEach((n) => { if (n === m) before = false; else if (before) L.insertBefore(n, l); else L.append(n); });
+        L = l; M = m;
+      });
+    };
+    const grow = (t) => { if (!t.value) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };   // the box is as tall as what is typed in it
     const feet = (all) => {
       let moved = false; const posts = NEWS.list(o.team);
       posts.forEach((p) => {
         const a = document.getElementById('p-' + p.id), f = a && list.contains(a) ? $('.pfoot', a) : null; if (!f) return;
         const s = fsig(p); if (!all && f._s === s) return; f._s = s; moved = true;
-        keepTyped(f, () => { f.innerHTML = foot(p); const m = menuOf(menuAt); if (m && f.contains(m)) show(m, true); });
+        keepTyped(f, () => { redraw(f, foot(p)); const m = menuOf(menuAt); if (m && f.contains(m)) show(m, true); });
+        $$('.cw textarea', f).forEach(grow);
       });
       // a comment that just came slides in (not the ones there when the page opened, nor older ones shown with View more)
       if (heard && moved) $$('.cmt[id]', list).forEach((c) => { if (!heard.has(c.id)) gsap.from(c, { y: 16, opacity: 0, duration: 0.6, ease: 'expo.out', clearProps: 'transform,opacity' }); });
@@ -414,13 +442,14 @@ window.UI = (() => {
     // someone who may only read pressed Like or Comment: what to do instead
     const nope = (id) => tellOn(id, ME.user() ? 'Only members of the guilds on this site can like and comment.' : 'Sign in with Discord to like and comment. <button class="textlink" type="button" data-signin>Sign in</button>');
     const like = (id) => {
-      if (!ME.cname()) { nope(id); return; }
-      const p = NEWS.list(o.team).find((x) => x.id === id); if (!p || going.has('l' + id)) return;
+      const p = NEWS.list(o.team).find((x) => x.id === id);
+      if (!ME.cname() && !(p && p.liked)) { nope(id); return; }   // (someone who has left their guild since may still take their like back)
+      if (!p || going.has('l' + id)) return;
       going.add('l' + id); const on = !p.liked;
       NEWS.like(id, on).then((bad) => { going.delete('l' + id); if (bad) tellOn(id, esc(bad), true); });   // shown at once: the button is already drawn anew
       const b = document.getElementById('pl-' + id); if (on && b) gsap.fromTo($('svg', b), { scale: 0.4, rotation: -18 }, { scale: 1, rotation: 0, duration: 0.7, ease: 'back.out(4)' });
     };
-    const unedit = (cid) => { editing = ''; feet(); const d = document.getElementById('km-' + cid); if (d) d.focus({ preventScroll: true }); };
+    const unedit = (cid) => { editing = keep.editing = ''; feet(); const d = document.getElementById('km-' + cid); if (d) d.focus({ preventScroll: true }); };
     // Edit post: the pop-up with its title and text, as on Facebook. Delete post and Delete comment: the same pop-up asks first
     const pop = (id, kind, cid) => {
       const p = NEWS.list(o.team).find((x) => x.id === id); if (!p) return;
@@ -462,10 +491,11 @@ window.UI = (() => {
       const items = [...posts.map((p) => ({ id: p.id, at: p.at, by: p.by, t: p.title, x: p.text, p: p.bigUrl ? p : null, ed: !!p.edited, pin: !!p.pinned })), ...notes.map((x, i) => ({ ...x, k: pics[i] }))];
       let h = ''; for (let i = 0; i < items.length; i += 2) h += `<div class="grid">${art(items[i], true, can)}${items[i + 1] ? `<div class="side">${art(items[i + 1], false, can)}</div>` : ''}</div>`;
       keepTyped(list, () => { list.innerHTML = h; feet(true); const m = menuOf(menuAt); if (m) show(m, true); else menuAt = ''; });   // a comment being written and an open menu stay
+      $$('.cw textarea', list).forEach(grow);
       if (seen) $$('.post[id]', list).forEach((a) => { if (!seen.has(a.id)) gsap.from(a, { y: 50, opacity: 0, duration: 0.9, ease: 'expo.out', clearProps: 'transform,opacity' }); }); // a post that just came
       seen = new Set(posts.map((p) => 'p-' + p.id));
       // came from a notification: to that post, once it is there (only right after the page opened)
-      if (!jumped && /^#p-/.test(location.hash) && performance.now() - born < 9000) { const el = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (el) { jumped = true; setTimeout(() => lenis.scrollTo(el, { offset: -110, duration: 1 }), 700); } }
+      if (!jumped && /^#p-/.test(location.hash) && performance.now() - born < 9000) { let hid = location.hash.slice(1); try { hid = decodeURIComponent(hid); } catch { /* a damaged link: as it is */ } const el = document.getElementById(hid); if (el) { jumped = keep.jumped = true; setTimeout(() => lenis.scrollTo(el, { offset: -110, duration: 1 }), 700); } }
       ScrollTrigger.refresh();
     };
     list.addEventListener('click', (e) => {
@@ -475,7 +505,7 @@ window.UI = (() => {
       if ('edit' in b.dataset || 'del' in b.dataset) { shut(true); pop(id, 'edit' in b.dataset ? 'edit' : 'del'); return; }   // (the keyboard is back on the dots first: the pop-up returns there)
       if ('pin' in b.dataset) { shut(true); pinIt(id); return; }
       if ('kdel' in b.dataset) { shut(true); pop(id, 'kdel', cid); return; }
-      if ('kedit' in b.dataset) { shut(); editing = cid; feet(); const t = document.getElementById('ce-' + cid); if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); } return; }
+      if ('kedit' in b.dataset) { shut(); editing = keep.editing = cid; feet(); const t = document.getElementById('ce-' + cid); if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); } return; }
       if ('kcancel' in b.dataset) { unedit(cid); return; }
       if ('like' in b.dataset) { like(id); return; }
       if ('talk' in b.dataset) { const t = document.getElementById('cw-' + id); if (t) t.focus(); else nope(id); return; }
@@ -498,7 +528,7 @@ window.UI = (() => {
       const l = $$('button', m), i = l.indexOf(t), j = { ArrowDown: i + 1, ArrowUp: i - 1 + l.length, Home: 0, End: l.length - 1 }[e.key];
       if (j !== undefined) { e.preventDefault(); l[j % l.length].focus(); }
     });
-    list.addEventListener('input', (e) => { const t = e.target; if (t.tagName === 'TEXTAREA' && t.closest('.cw')) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; } });   // the box grows with what is typed
+    list.addEventListener('input', (e) => { const t = e.target; if (t.tagName === 'TEXTAREA' && t.closest('.cw')) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; } });   // (also when emptied: back to one line)   // the box grows with what is typed
     list.addEventListener('submit', (e) => {
       e.preventDefault(); const f = e.target, a = f.closest('.post[id]'); if (!a) return; const id = a.id.slice(2), t = $('textarea', f), x = t.value.trim();
       if ('cw' in f.dataset) {   // a new comment
@@ -522,25 +552,30 @@ window.UI = (() => {
     // Create post (Alfred, 2026-12-20: "the guild news where you will type the event design has to be changed, I wanted it to be like
     // this, a pop up", with Facebook's Create post): the bar opens the pop-up; Post wakes up once it has a title and some text. What was
     // typed and picked stays until it is posted, also when the pop-up is closed or the tab is built anew
-    const draft = drafts[o.team] || (drafts[o.team] = { t: '', x: '', f: null, url: '' });
-    const poster = myName;
-    const barHtml = () => { const n = poster(); return `${av(n, (ME.user() || {}).avatar)}<button class="mkb" type="button" id="mkopen" data-compose><span class="vh">Create post. </span>What's on your mind, ${esc(n)}?</button><button class="mkp" type="button" id="mkpic" data-compose="pic">${ICON.photo}<span>Photo</span></button>`; };
+    const draft = keep;
+    const barHtml = () => { const n = myName(); return `${av(n, (ME.user() || {}).avatar)}<button class="mkb" type="button" id="mkopen" data-compose><span class="vh">Create post. </span>What's on your mind, ${esc(n)}?</button><button class="mkp" type="button" id="mkpic" data-compose="pic">${ICON.photo}<span>Photo</span></button>`; };
     const unpick = () => { if (draft.url) URL.revokeObjectURL(draft.url); draft.f = null; draft.url = ''; };
     const post = (f, say) => {
       const t = $('#nc1', f).value.trim(), x = $('#nc2', f).value.trim(), k = draft.f;
       if (!t || !x) { say('A post needs a title and some text.'); $(t ? '#nc2' : '#nc1', f).focus(); return; }
+      if (draft.busy) return;   // it is on its way already: the pop-up was closed and opened again meanwhile (20 December 2026: that posted it twice)
+      const here = () => { const v = newsPop(); return !!v._post && v._post.save === post && v.classList.contains('on'); };   // Create post is (still, or again) what the pop-up shows
+      const tell = (s, ok) => { if (here()) say(s, ok); else if (!ok) toast(s, true); };
+      draft.busy = true;
       busy($('[type=submit]', f), async () => {
-        let pic = {};
-        if (k) { say('Saving your picture...', true); try { const [w, h] = await size(k), z = Math.min(1, 1600 / Math.max(w, h, 1)); pic = { big: await shrink(k, 1600, false), small: await shrink(k, 640, false), w: Math.round(w * z), h: Math.round(h * z) }; } catch (er) { say(er.message); return; } }
-        const bad = await NEWS.add(o.team, { title: t, text: x, ...pic });
-        if (bad) { say(bad); return; }
-        unpick(); draft.t = ''; draft.x = '';
-        popClose(newsPop()); toast('Posted. Members get a notification.');
+        try {
+          let pic = {};
+          if (k) { tell('Saving your picture...', true); try { pic = await made(k); } catch (er) { tell(er.message); return; } }
+          const bad = await NEWS.add(o.team, { title: t, text: x, ...pic });
+          if (bad) { tell(bad); return; }
+          unpick(); draft.t = ''; draft.x = '';
+          if (here()) popClose(newsPop()); toast('Posted. Members get a notification.');
+        } finally { draft.busy = false; if (draft.fill) draft.fill(); }
       });
     };
     const compose = (pic) => {
       if (!NEWS.can(o.team)) return;
-      const v = newsPop(), box = $('.npb', v), n = poster();
+      const v = newsPop(), box = $('.npb', v), n = myName();
       $('#npop-t', v).textContent = 'Create post';
       box.innerHTML = `<form class="f mkf" novalidate>${who(n, esc(o.lead()), (ME.user() || {}).avatar)}<label class="vh" for="nc1">Title</label><input id="nc1" type="text" maxlength="60" autocomplete="off" placeholder="Title">`
         + `<label class="vh" for="nc2">Text</label><textarea id="nc2" rows="7" maxlength="1000" placeholder="What's on your mind, ${esc(n)}?"></textarea>`
@@ -548,9 +583,10 @@ window.UI = (() => {
         + `<div class="addto"><span>Add to your post</span><input id="nc3" class="vh" type="file" accept="image/*"><label class="picb" for="nc3" title="Add a picture">${ICON.photo}<span class="vh">Add a picture</span></label></div>`
         + '<button class="cta" type="submit" disabled>Post</button><p class="said" role="status" hidden></p></form>';
       const f = $('form', box), t = $('#nc1', f), x = $('#nc2', f), fi = $('#nc3', f), pk = $('.pick', f), go = $('[type=submit]', f);
-      const fill = () => { go.disabled = !t.value.trim() || !x.value.trim(); };
+      const fill = () => { go.disabled = !!draft.busy || !t.value.trim() || !x.value.trim(); };
       const shown = () => { const i = $('img', pk); pk.hidden = !draft.f; if (draft.f) i.src = draft.url; else i.removeAttribute('src'); };
-      t.value = draft.t; x.value = draft.x; shown(); fill();
+      t.value = draft.t; x.value = draft.x; shown(); fill(); draft.fill = fill;
+      if (draft.busy) { const s = $('.said', f); s.hidden = false; s.textContent = 'Your post is on its way...'; }   // opened again while it is being sent
       f.addEventListener('input', (e) => { if (e.target === fi) return; draft.t = t.value; draft.x = x.value; fill(); });
       fi.addEventListener('change', () => { const k = fi.files[0]; if (!k) return; unpick(); draft.f = k; draft.url = URL.createObjectURL(k); fi.value = ''; shown(); });
       $('.unpick', pk).addEventListener('click', () => { unpick(); shown(); fi.focus(); });
@@ -838,7 +874,7 @@ STORE.ready.then(function () {
     // its wars: the next one that is not over yet (on: it has started), its newest result, and the others coming up
     const wars = () => { const all = WAR.ahead().filter((w) => WAR.has(w, gid)), w = all[0] || null; return { w, on: !!w && w.at <= Date.now(), r: [...WAR.confirmed(), ...WAR.past()].filter((x) => WAR.has(x, gid) && WAR.winner(x)).sort((a, b) => b.at - a.at)[0] || null, more: all.slice(1) }; };
     const GV = warViews({ us: gid, logo: () => crest(GUILD.get(gid) || { name: '?' }), others: () => wars().more });
-    const post = (g) => [...(g.posts || [])].sort((a, b) => b.at - a.at)[0] || null;   // its newest news post
+    const post = () => NEWS.list(gid)[0] || null;   // its pinned news post, else its newest (as on its front page and in CONQUER's pop-up)
     const hasNews = (g) => { const x = wars(); return !!(x.w || x.r || post(g)); };      // anything for the news pop-up
     // the fighter on How to join: the guild leader's own class once they have a card, otherwise one picked for this guild (never CONQUER's Templar).
     // Only the slim pictures: a wide one would cover the steps.
@@ -940,8 +976,8 @@ STORE.ready.then(function () {
       const c = myRow(), now = JSON.stringify([c ? [c.team, c.status, c.id].join() : '', own, !!g.helps, g.status, g.full, g.name, g.logo, g.color, g.banner, g.leader, g.discord, g.about, !!ME.user()]);
       if (now !== sig) {
         sig = now; head.hidden = nav.hidden = false; top(g); tabs(g, own); box.style.cssText = tint(g) + warBg(g); box.classList.toggle('gfront', isFront(g));
-        keepTyped(box, () => { box.innerHTML = (g.status === 'waiting' ? `<p class="said">${own ? "CONQUER's leader is checking your guild. Until it is approved, only you can see this page." : 'This guild is waiting for your approval. <a class="textlink" href="leader">Answer it</a>'}</p>` : '') + (tab && g.full !== 'yes' ? locked(g, own) : VIEW[tab].build(g, own)); });
-        wire(); document.dispatchEvent(new Event('gbuilt'));
+        keepTyped(box, () => { box.innerHTML = (g.status === 'waiting' ? `<p class="said">${own ? "CONQUER's leader is checking your guild. Until it is approved, only you can see this page." : 'This guild is waiting for your approval. <a class="textlink" href="leader">Answer it</a>'}</p>` : '') + (tab && g.full !== 'yes' ? locked(g, own) : VIEW[tab].build(g, own)); wire(); });   // (wired inside: a comment being typed on the News and events tab is put back)
+        document.dispatchEvent(new Event('gbuilt'));
       }
       [...$$('[data-fill]', head), ...$$('[data-fill]', box)].forEach((el) => put(el, VIEW[tab][el.dataset.fill](g, own)));
       edDraw(g, own);

@@ -267,7 +267,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   const WAR = {
     time, dayOf, hourText, date, clock, when, confirmed, ahead, next: upNext, has, esc,
     get: (wid) => confirmed().find((w) => w.id === wid) || past().find((w) => w.id === wid) || null,
-    RULES, SPAWN: { lodestar: 'Lodestar', lodelight: 'Lodelight' }, past, table,
+    RULES, past, table,
     rules: (w) => RULES.filter(([k]) => (w.rules || []).includes(k)).map(([, t]) => t),
     span: (w) => (w.mins ? `${clock(w.at)} to ${clock(w.at + w.mins * 60000)}` : clock(w.at)), // 9 PM to 10 PM (a war put in by hand without its length only says when it starts)
     regroup: (w) => (w.regroup ? clock(w.at - w.regroup * 60000) : ''),                          // 8:30 PM
@@ -321,7 +321,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
       if (p) { unload(PICS + p.big); unload(PICS + p.small); } return '';
     },
     // takes it off the page, then its two files out of the storage (the server lets our staff delete them once it is off the page)
-    drop: async (id) => { const p = [...snap.gallery, ...snap.guilds.flatMap((g) => g.photos || [])].find((x) => x.id === id && x.big); const bad = await change('gallery_drop', { p_id: id }); if (!bad && p) { unload(PICS + p.big); unload(PICS + p.small); } return bad; },
+    // (looked up fresh first: its sharer may just have put another picture in its place with Edit photo)
+    drop: async (id) => { await load(); const p = [...snap.gallery, ...snap.guilds.flatMap((g) => g.photos || [])].find((x) => x.id === id && x.big); const bad = await change('gallery_drop', { p_id: id }); if (!bad && p) { unload(PICS + p.big); unload(PICS + p.small); } return bad; },
   };
 
   /* ───────── news posts (19 December 2026): CONQUER's News and events page ('conquer') and each guild's News and events tab (its id).
@@ -355,7 +356,10 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
       if (AS) return ASBAD;
       const k = { on: !!on, done: Infinity }; likeNow.set(id, k); snap = withLikes(snap, -Infinity); ping();
       const r = await rpc('news_like', { p_id: id, p_on: k.on }), bad = r.bad || (r.v ? String(r.v) : '');
-      if (likeNow.get(id) === k) { if (bad) likeNow.delete(id); else k.done = Date.now(); }
+      if (likeNow.get(id) === k) {
+        if (!bad) k.done = Date.now();
+        else { likeNow.set(id, { on: !k.on, done: Infinity }); snap = withLikes(snap, -Infinity); likeNow.delete(id); ping(); }   // not sent (no connection): back as it was, also when the look below fails too
+      }
       load(); return bad;
     },
     // comments under a post: write one, correct your own, delete your own (its guild's leader and officers delete any). '' or a sentence
@@ -367,7 +371,6 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   /* ───────── notifications: what happened that this person should hear about (the database makes them, db/schema.sql section 5) ───────── */
   const NOTE = {
     list: () => (snap.notes || []).filter((n) => n.at <= Date.now()),   // a war's "report who won" comes a day early and shows from the war's start
-    later: () => (snap.notes || []).some((n) => n.at > Date.now()),
     // read at once on this device (also in the copy the next page starts from), then told to the server
     read: async (ids) => {
       if (AS) return '';

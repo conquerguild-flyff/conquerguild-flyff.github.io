@@ -1,6 +1,6 @@
 // What each page does. Runs after data.js, store.js, site.js and guilds.js; every block only acts on its own page.
 STORE.ready.then(function () {
-  const { classes, jobs, dungeons } = CONQUER;
+  const { classes, jobs } = CONQUER;
   const byId = Object.fromEntries(classes.map((c) => [c.id, c]));
   const esc = WAR.esc, { busy } = UI;
   const an = (w) => (/^[AEIOU]/.test(w) ? 'an ' : 'a ') + w;
