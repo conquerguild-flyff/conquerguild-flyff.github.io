@@ -3,8 +3,10 @@ STORE.ready.then(function () {
   const { classes, jobs } = CONQUER;
   const byId = Object.fromEntries(classes.map((c) => [c.id, c]));
   const esc = WAR.esc, { busy } = UI;
+  const gu = (g, tab, more) => esc(GUILD.url(g, tab, more));   // a guild's page by its name, /sirius (21 December 2026), ready to stand in HTML
   const an = (w) => (/^[AEIOU]/.test(w) ? 'an ' : 'a ') + w;
   const params = new URLSearchParams(location.search);
+  const pageG = document.body.dataset.g || params.get('g') || '';   // the guild of this guild page (its own page, /sirius, says so in data-g)
 
   const { fig, icon } = VIEWS; // the class art and the small class icons (js/views.js)
   const { fitN, face, jobName, mate } = UI; // a card heading's letters, their own picture or the class art, the class name, a card on a front page
@@ -165,7 +167,7 @@ STORE.ready.then(function () {
   };
   if (page === 'members') roster({ root: document, gid: '', who: () => 'CONQUER', list: TEAM.list, me: ME.player, helps: ME.boss, lead: ME.lead, waiting: () => (ME.boss() ? TEAM.waiting().length : 0) });
   if (page === 'guild') { // the Members tab of another guild: mounted again each time js/guilds.js builds the tab again
-    const gid = params.get('g') || '', G = () => GUILD.get(gid) || { name: 'this guild', people: [] };
+    const gid = pageG, G = () => GUILD.get(gid) || { name: 'this guild', people: [] };
     const mount = () => { const root = $('.gbody [data-roster]'); if (!root || root.dataset.on) return; root.dataset.on = '1';
       roster({ root, gid, who: () => G().name, list: () => GUILD.team(gid), me: () => { const c = ME.card(); return c && c.team === gid ? c : null; }, helps: () => !!(G().mine || G().helps), lead: () => !!G().mine, waiting: () => (G().people || []).length }); };
     mount(); document.addEventListener('gbuilt', mount);
@@ -249,7 +251,7 @@ STORE.ready.then(function () {
       const t = target(); if (mh) mh.textContent = !t || t.home ? MH : `Past guilds, friends already in ${t.name}, or why you picked it.`;
     };
     // where the answer points to: the guild's page from the Apply page, its Members tab from its own Apply tab
-    const pageOf = (g) => (fixed ? `<a class="textlink" href="guild?g=${esc(g.id)}&amp;tab=members">See the members of ${esc(g.name)}</a>` : `<a class="textlink" href="guild?g=${esc(g.id)}">See the page of ${esc(g.name)}</a>`);
+    const pageOf = (g) => (fixed ? `<a class="textlink" href="${gu(g, 'members')}">See the members of ${esc(g.name)}</a>` : `<a class="textlink" href="${gu(g)}">See the page of ${esc(g.name)}</a>`);
     if (gp) gopts.addEventListener('click', (e) => { const b = e.target.closest('[data-to]'); if (!b) return; to = b.dataset.to; $('#e-gpick', sec).textContent = ''; picker(); });
     const tierOf = (l) => (l >= 165 ? 3 : l >= 60 ? 2 : l >= 15 ? 1 : 0);
     const fit = (job, tier) => { // keep the same family when the level moves someone up or down a job
@@ -279,7 +281,7 @@ STORE.ready.then(function () {
       const gq = $('.gnow', f); if (gq) gq.hidden = member; // a member is in that guild now: the question about another guild is only for applying
       if (key === part) return; part = key;
       if (now === done) done.innerHTML = sentG && !p ? `<h2 class="tall">Application sent</h2><p>It went to ${esc(sentG.g.name)}. Their leader or one of their officers reads it and messages you on Discord.</p><pre>${esc(sum(sentG.d, sentG.g.name))}</pre><div class="acts"><button class="cta bone" type="button" data-edit>Change my answers</button>${pageOf(sentG.g)}</div>`
-        : member && !home(p) ? `<h2 class="tall">You are in</h2>${saved ? '<p class="said">Saved. Your card shows your new details.</p>' : ''}<p>Welcome to ${esc(t.name)}, ${esc(p.name)}. Your card is on the Members tab of its page, and you can put your own character picture on it. Levelled up, changed class or renamed in the game? Change your details here, with no new approval. Moving to another guild? Ask the leader of ${esc(t.name)} to take you off their list first.</p><div class="acts"><a class="cta" href="guild?g=${esc(t.id)}&amp;tab=members&amp;m=${esc(p.id)}">See my card</a><button class="cta bone" type="button" data-edit>Change my details</button></div>`
+        : member && !home(p) ? `<h2 class="tall">You are in</h2>${saved ? '<p class="said">Saved. Your card shows your new details.</p>' : ''}<p>Welcome to ${esc(t.name)}, ${esc(p.name)}. Your card is on the Members tab of its page, and you can put your own character picture on it. Levelled up, changed class or renamed in the game? Change your details here, with no new approval. Moving to another guild? Ask the leader of ${esc(t.name)} to take you off their list first.</p><div class="acts"><a class="cta" href="${gu(t, 'members', { m: p.id })}">See my card</a><button class="cta bone" type="button" data-edit>Change my details</button></div>`
         : p && !home(p) ? `<h2 class="tall">Application sent</h2><p>It went to ${esc(t.name)}. Their leader or one of their officers reads it and messages you on Discord. Sign in here again on any device to see where it stands.</p><pre>${esc(sum(p, t.name))}</pre><div class="acts"><button class="cta bone" type="button" data-edit>Change my answers</button>${pageOf(t)}</div>`
         : member ? `<h2 class="tall">You are in</h2>${saved ? '<p class="said">Saved. Your card shows your new details.</p>' : ''}<p>Welcome to CONQUER, ${esc(p.name)}. Your card is on the Members page, and you can put your own character picture on it. Levelled up, changed class or renamed in the game? Change your details here, with no new approval.</p><div class="acts"><a class="cta" href="members?m=${p.id}">See my card</a><button class="cta bone" type="button" data-edit>Change my details</button></div>`
         : `<h2 class="tall">Application sent</h2><p>An officer reads it and messages you on Discord. Sign in here again on any device to see where it stands.</p><pre>${esc(sum(p))}</pre><div class="acts"><button class="cta bone" type="button" data-edit>Change my answers</button><a class="textlink" href="members">See the Members page</a></div>${ME.boss() ? '<p class="hint">You are CONQUER staff: accept yourself on <a class="textlink" href="leader">the leader page</a> to get your own card.</p>' : ''}`;
@@ -320,8 +322,24 @@ STORE.ready.then(function () {
     if (STORE.justIn && ME.user()) setTimeout(() => { if (ac.signal.aborted) return; lenis.scrollTo(sec, { offset: -110 }); if (!f.hidden) f.ign.focus({ preventScroll: true }); }, 1300); // back from Discord: straight to the form
   };
   if (page === 'apply') applyForm($('.apply'));
+
+  /* ───────── an address that is not on the site (404.html) ───────── */
+  // /sirius before the job on the guild's GitHub has made that guild's own page, /Sirius, /sirius/ or the guild's code: opens the guild's page,
+  // which then shows the short address again. Anything else: "Page not found" (21 December 2026)
+  if (page === '404') {
+    let word = ''; try { word = decodeURIComponent(location.pathname.split('/')[1] || ''); } catch { /* not an address a guild can have */ }
+    word = word.replace(/\.html$/i, '').toLowerCase();
+    const find = () => { const g = word && (GUILD.bySlug(word) || GUILD.get(word)); return g && g.id !== 'conquer' && (g.status === 'approved' || g.mine) ? g : null; };
+    const open = () => {
+      const g = find(); if (!g) return false;
+      const q = new URLSearchParams({ g: g.id }); params.forEach((v, k) => { if (k !== 'g') q.append(k, v); });
+      location.replace(new URL('guild?' + q + location.hash, document.baseURI).href); return true;
+    };
+    const lost = () => document.documentElement.classList.remove('look');
+    if (!open()) STORE.synced().then(() => open() || lost(), lost);
+  }
   if (page === 'guild') { // the Apply tab of another guild: mounted again each time js/guilds.js builds the tab again
-    const gid = params.get('g') || '', mount = () => { const s = $('.gbody .apply:not(.gnot)'); if (!s && unapply) { unapply(); unapply = null; } if (!s || s.dataset.on) return; s.dataset.on = '1'; applyForm(s, gid); };
+    const gid = pageG, mount = () => { const s = $('.gbody .apply:not(.gnot)'); if (!s && unapply) { unapply(); unapply = null; } if (!s || s.dataset.on) return; s.dataset.on = '1'; applyForm(s, gid); };
     mount(); document.addEventListener('gbuilt', mount);
   }
 
@@ -338,7 +356,7 @@ STORE.ready.then(function () {
       if (l.some((x) => x.id === was)) f.to.value = was; if (g) want = null;
       const free = ME.can() && l.length; f.hidden = sent || !free; need.hidden = sent || !!free; done.hidden = !sent;
       if (free) { $('[data-asking]').textContent = g.name; return; }
-      const html = !g ? `<h2 class="tall">Add your guild first</h2><p>Only guilds on this site can schedule a war. CONQUER's leader checks each one, so both sides know the war is real.</p><a class="cta" href="add-guild">Add your guild</a>${ME.user() ? '' : '<p class="hint">Already added yours? <button class="textlink" type="button" data-signin>Sign in with Discord</button></p>'}` : g.home ? '<h2 class="tall">No guild to fight yet</h2><p>Once a guild is approved, you can pick a day with them here.</p><a class="cta" href="leader">See who is waiting</a>' : `<h2 class="tall">Almost there</h2><p>CONQUER's leader is checking ${esc(g.name)}. Once your guild is approved, you can pick a day here.</p><a class="cta" href="guild?g=${g.id}">See your guild page</a>`;
+      const html = !g ? `<h2 class="tall">Add your guild first</h2><p>Only guilds on this site can schedule a war. CONQUER's leader checks each one, so both sides know the war is real.</p><a class="cta" href="add-guild">Add your guild</a>${ME.user() ? '' : '<p class="hint">Already added yours? <button class="textlink" type="button" data-signin>Sign in with Discord</button></p>'}` : g.home ? '<h2 class="tall">No guild to fight yet</h2><p>Once a guild is approved, you can pick a day with them here.</p><a class="cta" href="leader">See who is waiting</a>' : `<h2 class="tall">Almost there</h2><p>CONQUER's leader is checking ${esc(g.name)}. Once your guild is approved, you can pick a day here.</p><a class="cta" href="${gu(g)}">See your guild page</a>`;
       if (html !== needs) { needs = html; need.innerHTML = html; }
     };
     const today = WAR.dayOf(Date.now()), first = today.slice(0, 7), LAST = 3; let step = 0; // this month and the next three
@@ -377,7 +395,7 @@ STORE.ready.then(function () {
         const s = WAR.sent(mine.id).find((x) => x.at === w.at && WAR.has(x, g.id)); // as the server kept it
         const tail = [...(mine.home ? [] : [`Guild leader: ${mine.leader}`, `Discord: ${mine.discord}`]), ...(w.note ? [`Message: ${w.note}`] : [])];
         $('pre', done).textContent = ['Guild war request', '', `${mine.name} vs ${g.name}`, WAR.date(w.at), ...(s ? UI.facts(s).map(([k, v]) => `${k}: ${v}`) : []), ...(s && WAR.rules(s).length ? ['', 'Rules:', ...WAR.rules(s).map((t) => `- ${t}`)] : []), ...(tail.length ? ['', ...tail] : [])].join('\n');
-        $('[data-them]', done).textContent = g.home ? "CONQUER's leader" : `The leader of ${g.name}`; const look = $('[data-look]', done); look.hidden = !!mine.home; look.href = mine.home ? 'war' : `guild?g=${mine.id}`;
+        $('[data-them]', done).textContent = g.home ? "CONQUER's leader" : `The leader of ${g.name}`; const look = $('[data-look]', done); look.hidden = !!mine.home; look.href = mine.home ? 'war' : GUILD.url(mine);
         sent = true; day = ''; say(); role(); draw(); lenis.resize(); lenis.scrollTo('.war', { offset: -100 }); // really sent: the server said so
         gsap.fromTo(done, { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: 'expo.out' });
       });
@@ -391,7 +409,7 @@ STORE.ready.then(function () {
   if (page === 'leader') {
     const said = $('.said'), desk = $('.desk'), door = $('.lead .need'), NONE = { report: 'No guild war is waiting for its result.', team: 'No members yet. Accepted players show up here.', players: 'No applications waiting.', guilds: 'No new guilds waiting.', waiting: 'No guild war requests waiting.', full: 'Nobody is asking for the full page.', confirmed: 'No guild war is announced right now.', all: 'No other guilds yet.' }; let doors = '';
     const btn = (what, id, label, quiet, gid) => `<button class="cta${quiet ? ' quiet' : ''}" type="button" data-do="${what}" data-id="${id}"${gid ? ` data-g="${esc(gid)}"` : ''}>${label}</button>`;
-    const gcard = (g, b) => `<article class="req"><div class="d">${crest(g)}</div><div class="g">${name(g.name)}<p>Leader ${esc(g.leader)}, Discord ${esc(g.discord)}</p>${g.about ? `<p class="nt">${esc(g.about)}</p>` : ''}<a class="textlink" href="guild?g=${g.id}">See the page</a></div><div class="b">${b}</div></article>`;
+    const gcard = (g, b) => `<article class="req"><div class="d">${crest(g)}</div><div class="g">${name(g.name)}<p>Leader ${esc(g.leader)}, Discord ${esc(g.discord)}</p>${g.about ? `<p class="nt">${esc(g.about)}</p>` : ''}<a class="textlink" href="${gu(g)}">See the page</a></div><div class="b">${b}</div></article>`;
     const pcard = (p) => `<article class="req"><div class="d"><span class="mini panel ${(jobs[p.job] || jobs.vagrant).color}">${face(p)}</span></div><div class="g">${name(p.name)}<p>Level ${p.level} ${jobName(p)}, Discord ${esc(p.discord || '')}</p>${p.guild ? `<p>Guild now: ${esc(p.guild)}</p>` : ''}<p>Plays: ${esc((p.play || []).join(', '))}${(p.want || []).length ? `. Wants: ${esc(p.want.join(', '))}` : ''}</p>${p.msg ? `<p class="nt">${esc(p.msg)}</p>` : ''}</div><div class="b">${btn('accept', p.id, 'Accept')}${btn('turndown', p.id, 'Decline', 1)}</div></article>`;
     // a member, with the one button only our guild leader gets: officer or plain member
     const mcard = (p) => `<article class="req"><div class="d"><span class="mini panel ${(jobs[p.job] || jobs.vagrant).color}">${face(p)}</span></div><div class="g">${name(p.name)}<p>Level ${p.level} ${jobName(p)}, Discord ${esc(p.discord || '')}</p><p class="nt">${p.rank}${p.mine ? ' (you)' : ''}</p></div><div class="b">${!ME.lead() || p.mine || p.role === 'leader' ? '' : p.role === 'officer' ? btn('demote', p.id, 'Make member again', 1) : btn('promote', p.id, 'Make officer')}</div></article>`;

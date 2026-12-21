@@ -8,7 +8,8 @@ window.UI = (() => {
   const initials = (t) => { const w = t.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter(Boolean); return ((w.length > 1 ? [...w[0]][0] + [...w[1]][0] : [...(w[0] || t)].slice(0, 2).join('')) || '?').toUpperCase(); };
   const crest = (g) => (g.logo ? `<img class="cr" src="${esc(g.logo)}" alt="${esc(g.name)} logo">` : `<span class="cr sh" style="${tint(g)}" aria-hidden="true"><b class="tall">${esc(initials(g.name || '?'))}</b></span>`);
   const name = (t, tag = 'b') => `<${tag} class="tall" style="--n:${Math.max(7, t.length)}">${esc(t)}</${tag}>`;
-  const page = (g) => (g.home ? './' : `guild?g=${g.id}`);
+  // a guild's page by its name, /sirius (21 December 2026); gu: the same, ready to stand in HTML
+  const page = (g) => (g.home ? './' : GUILD.url(g)), gu = (g, tab, more) => esc(GUILD.url(g, tab, more));
   // A name that has to stay on one line. The styles already make a long name smaller by counting its letters; this measures the real letters
   // (W and M are wide, other alphabets wider still), and when one line would get too small to read it lets the name take two lines.
   const FIT = '.mate > .tall, .vs b, .foe b, .req .g > b, .gld h2, .versus .nm > b, .pop .info h2, .ghead .id h1';
@@ -156,7 +157,7 @@ window.UI = (() => {
   // the post in a welcome pop-up: the pinned one, else the newest (NEWS.list puts the pinned one first), with its own picture if it has one
   // (a post with a YouTube link and no picture of its own: its video in the picture's place, and it plays right there)
   const popPost = (team) => { const p = NEWS.list(team)[0]; if (!p) return ''; const t = String(p.text || ''), v = p.bigUrl ? null : videoOf(t);
-    return `<div class="ask${p.bigUrl || v ? ' wpic' : ''}">${p.bigUrl ? `<div class="ph">${postPic(p, '', false)}</div>` : v ? `<div class="ph vph">${vbox(v, p.id, p.title)}</div>` : ''}<div class="tx"><div class="mt"><span class="lab">${p.pinned ? `${ICON.pin}Pinned announcement` : 'Latest announcement'}</span>${postWhen(p.at, p.by)}</div><h3 class="tall">${esc(p.title)}</h3><p>${linked(short(t, 180))}</p><a class="cta bone" href="${team === 'conquer' ? 'events' : `guild?g=${team}&amp;tab=news`}#p-${esc(p.id)}">Read the post</a></div></div>`; };
+    return `<div class="ask${p.bigUrl || v ? ' wpic' : ''}">${p.bigUrl ? `<div class="ph">${postPic(p, '', false)}</div>` : v ? `<div class="ph vph">${vbox(v, p.id, p.title)}</div>` : ''}<div class="tx"><div class="mt"><span class="lab">${p.pinned ? `${ICON.pin}Pinned announcement` : 'Latest announcement'}</span>${postWhen(p.at, p.by)}</div><h3 class="tall">${esc(p.title)}</h3><p>${linked(short(t, 180))}</p><a class="cta bone" href="${team === 'conquer' ? 'events' : gu(team, 'news')}#p-${esc(p.id)}">Read the post</a></div></div>`; };
   const bulletin = (v) => {
     popOpen(v); const box = $('.pop', v), hi = $('.hi', v); box.tabIndex = -1; box.focus({ preventScroll: true }); box.scrollTop = 0;
     if (hi) {   // the welcome: the picture settles, the logo lands, the words rise, the blade cuts the name, the numbers count up
@@ -421,7 +422,7 @@ window.UI = (() => {
   // pinned post (else the newest) big, the next two under it, each with a link to it on News and events. Nothing when there is no post.
   const recent = (team) => {
     const l = NEWS.list(team).slice(0, 3); if (!l.length) return '';   // the pinned one first (NEWS.list). Text only when it has no picture of its own
-    const to = (p) => `${team === 'conquer' ? 'events' : `guild?g=${team}&amp;tab=news`}#p-${esc(p.id)}`;
+    const to = (p) => `${team === 'conquer' ? 'events' : gu(team, 'news')}#p-${esc(p.id)}`;
     const head = l.length === 1 ? [l[0].pinned ? 'Pinned' : 'Most recent', 'post/<wbr>announcement'] : [l[0].pinned ? 'Pinned and recent' : 'Most recent', 'posts/<wbr>announcements'];   // <wbr>: a phone may break the long word after the slash
     const card = (p, big) => { const v = videoOf(p.text);   // a YouTube link: the video where the picture goes, or under the text when the post has a picture
       return `<article class="post${p.bigUrl || v ? '' : ' words'}">${p.bigUrl ? `<div class="ph own" data-cut>${postPic(p, '', big)}</div>` : v ? `<div class="ph vph" data-cut>${vbox(v, p.id, p.title)}</div>` : ''}<div class="txt">${p.pinned ? pinTag() : ''}${postWhen(p.at, p.by)}<h3 class="tall">${esc(p.title)}</h3><p>${linked(p.text)}</p>${v && p.bigUrl ? vbox(v, p.id, p.title, true) : ''}<a class="textlink" href="${to(p)}">${big ? 'All news and events' : 'Read the post'}</a></div></article>`; };
@@ -603,7 +604,7 @@ window.UI = (() => {
     // Share: a phone opens its own list (Messenger, Discord, ...); a computer copies the post's link, and the button says so for a moment
     const share = async (b, id) => {
       const p = NEWS.list(o.team).find((x) => x.id === id); if (!p) return;
-      const url = new URL(`${o.team === 'conquer' ? 'events' : `guild?g=${encodeURIComponent(o.team)}&tab=news`}#p-${id}`, location.href).href;
+      const url = new URL(`${o.team === 'conquer' ? 'events' : GUILD.url(o.team, 'news')}#p-${id}`, location.href).href;
       if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: p.title, url }); } catch { /* closed without sharing */ } return; }
       let ok = true; try { await navigator.clipboard.writeText(url); } catch { const t = document.createElement('textarea'); t.value = url; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); }
       const s = $('span', b); if (!s) return; s.textContent = ok ? 'Link copied' : 'Could not copy the link'; clearTimeout(b._t); b._t = setTimeout(() => { s.textContent = 'Share'; }, 2000);
@@ -724,11 +725,11 @@ window.UI = (() => {
     bar.addEventListener('click', (e) => { const b = e.target.closest('[data-compose]'); if (b) compose(b.dataset.compose === 'pic'); });
     draw(); return draw;
   };
-  return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, holdFocus, keepVids, stopVids, videoOf, linked, short, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, hello, popPost, wall, news, newsForm, recent, ago };
+  return { COLORS, SCENES, tint, crest, name, fit, page, gu, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, holdFocus, keepVids, stopVids, videoOf, linked, short, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, hello, popPost, wall, news, newsForm, recent, ago };
 })();
 
 STORE.ready.then(function () {
-  const { COLORS, SCENES, tint, crest, name, page, lock, scene, shrink, jobList, warCard, brief, esc, toast, busy, keepTyped, holdFocus, todo, mate, warViews, ago } = UI, { jobs } = CONQUER;
+  const { COLORS, SCENES, tint, crest, name, page, gu, lock, scene, shrink, jobList, warCard, brief, esc, toast, busy, keepTyped, holdFocus, todo, mate, warViews, ago } = UI, { jobs } = CONQUER;
   const here = document.body.dataset.page, q = new URLSearchParams(location.search);
   const on = (fn) => document.addEventListener('store', fn);
   const clock = (at) => new Date(at).toLocaleTimeString('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
@@ -739,13 +740,13 @@ STORE.ready.then(function () {
   const spots = $$('[data-acct]'); let shownAs = null;
   const acct = () => {
     const u = ME.user(), g = ME.guild(), p = ME.player();
-    const to = !u ? null : ME.boss() ? ['leader', 'Open the leader page'] : g ? [`guild?g=${g.id}`, 'Open my guild page'] : p ? (p.status === 'accepted' ? [`members?m=${p.id}`, 'Open my card'] : ['apply', 'See my application']) : null;
+    const to = !u ? null : ME.boss() ? ['leader', 'Open the leader page'] : g ? [gu(g), 'Open my guild page'] : p ? (p.status === 'accepted' ? [`members?m=${p.id}`, 'Open my card'] : ['apply', 'See my application']) : null;
     const boss = !!u && ME.boss(), n = boss ? todo().reduce((s, t) => s + t[1], 0) : 0; // our leader and officers get a clear way to their page, with how many things wait there
     // the leader of another guild gets the same for their own guild page (applications, war requests, results to report), and its officers for the applications
     const og = u && !boss && g && g.status === 'approved' ? g : null, hg = u && !boss && !og ? ME.helps().filter((x) => x.full === 'yes') : [], n0 = (x) => (x.people || []).length, hp = hg.find(n0) || hg[0];
     const gn = og ? n0(og) + WAR.waiting(og.id).length + WAR.due(og.id).length : hg.reduce((s, x) => s + n0(x), 0);
     const go = (href, label, k) => `<a class="lpage" href="${href}"${k ? ` aria-label="${label}, ${k} waiting"` : ''}>${label}${k ? `<b class="cnt" aria-hidden="true">${k}</b>` : ''}</a>`;
-    const lp = boss ? go('leader', 'Leader page', n) : og ? go(`guild?g=${og.id}`, 'My guild', gn) : hp ? go(`guild?g=${hp.id}&amp;tab=apply`, 'Applications', gn) : '';
+    const lp = boss ? go('leader', 'Leader page', n) : og ? go(gu(og), 'My guild', gn) : hp ? go(gu(hp, 'apply'), 'Applications', gn) : '';
     document.body.classList.toggle('staff', boss); document.body.classList.toggle('lp', !!lp);
     const html = u ? `${lp}<span class="pre">Signed in as </span>${to ? `<a class="me" href="${to[0]}" title="${to[1]}">${esc(u.discord)}</a>` : `<b class="me">${esc(u.discord)}</b>`}<button class="textlink" type="button" data-signout>Sign out</button>` : '<button class="textlink" type="button" data-signin>Sign in<span class="pre"> with Discord</span></button>';
     if (html !== shownAs) { shownAs = html; spots.forEach((el) => { el.innerHTML = html; }); document.body.classList.toggle('signed', !!u); }
@@ -861,23 +862,23 @@ STORE.ready.then(function () {
   const noteText = (n) => (SAY[n.kind] ? SAY[n.kind](n.data || {}, n) : '');
   // where each one leads: the place on the site where you act on it
   const noteLink = (n) => {
-    const d = n.data || {}, home = n.team === 'conquer', g = `guild?g=${n.team}`, team = d.g === 'conquer' ? null : `guild?g=${d.g}`;
+    const d = n.data || {}, home = n.team === 'conquer', G = (tab, more) => GUILD.url(n.team, tab, more), T = d.g === 'conquer' ? null : (tab, more) => GUILD.url(d.g, tab, more);   // (a guild's page by its name)
     switch (n.kind) {
-      case 'apply': return home ? 'leader#d-players' : `${g}&tab=apply`;
+      case 'apply': return home ? 'leader#d-players' : G('apply');
       case 'guild': return 'leader#d-guilds';
       case 'full': return 'leader#d-full';
-      case 'war_ask': return home ? 'leader#d-waiting' : `${g}#asks`;
+      case 'war_ask': return home ? 'leader#d-waiting' : `${G()}#asks`;
       case 'war_no': return d.g ? `war?vs=${d.g}` : 'war';
-      case 'war_off': case 'war_down': return home ? './' : g;
+      case 'war_off': case 'war_down': return home ? './' : G();
       case 'report': case 'result': case 'clash': return `match?w=${n.ref}#result`;
       case 'war_on': case 'war_link': return `match?w=${n.ref}`;
-      case 'post': return home ? `events#p-${n.ref}` : `${g}&tab=news#p-${n.ref}`;
-      case 'comment': return d.g === 'conquer' ? `events#p-${n.ref}` : `guild?g=${d.g}&tab=news#p-${n.ref}`;   // (its team is the writer's own: u:...)
-      case 'in': return team ? `${team}&tab=members&m=${n.ref}` : `members?m=${n.ref}`;
+      case 'post': return home ? `events#p-${n.ref}` : `${G('news')}#p-${n.ref}`;
+      case 'comment': return d.g === 'conquer' ? `events#p-${n.ref}` : `${GUILD.url(d.g, 'news')}#p-${n.ref}`;   // (its team is the writer's own: u:...)
+      case 'in': return T ? T('members', { m: n.ref }) : `members?m=${n.ref}`;
       case 'no': case 'out': return 'apply';
-      case 'officer': return team ? `${team}&tab=apply` : 'leader';
-      case 'officer_off': return team || 'members';
-      default: return home ? './' : g; // guild_ok, guild_no, full_yes, full_no
+      case 'officer': return T ? T('apply') : 'leader';
+      case 'officer_off': return T ? T() : 'members';
+      default: return home ? './' : G(); // guild_ok, guild_no, full_yes, full_no
     }
   };
   const face = (n) => { const d = n.data || {}, g = d.g && GUILD.get(d.g); return crest(g || { name: d.vs || d.name || d.title || '?', color: 'violet' }); }; // the other guild, or the player's initials
@@ -944,7 +945,7 @@ STORE.ready.then(function () {
     const role = () => { // which part of the page this visitor gets: the sign-in notice, the form, "you already have one", or "sent"
       const u = ME.user(), g = ME.guild(), part = sent ? done : !u ? gate : g ? need : f;
       [gate, f, done, need].forEach((el) => { el.hidden = el !== part; }); sec.classList.toggle('nodc', !u); if (u) f.gd.value = u.discord;
-      if (part === need) need.innerHTML = g.home ? '<h2 class="tall">You run CONQUER</h2><p>CONQUER is the home guild here, so there is nothing to add. New guilds wait for your answer on the leader page.</p><a class="cta" href="leader">Open the leader page</a>' : `<h2 class="tall">Your guild is here</h2><p>${esc(g.name)} is on the site already${g.status === 'waiting' ? ", waiting for CONQUER's leader to approve it" : ''}. One Discord account leads one guild.</p><a class="cta" href="guild?g=${g.id}">See my guild page</a>`;
+      if (part === need) need.innerHTML = g.home ? '<h2 class="tall">You run CONQUER</h2><p>CONQUER is the home guild here, so there is nothing to add. New guilds wait for your answer on the leader page.</p><a class="cta" href="leader">Open the leader page</a>' : `<h2 class="tall">Your guild is here</h2><p>${esc(g.name)} is on the site already${g.status === 'waiting' ? ", waiting for CONQUER's leader to approve it" : ''}. One Discord account leads one guild.</p><a class="cta" href="${gu(g)}">See my guild page</a>`;
       lenis.resize();
     };
     ['gn', 'gl', 'ga'].forEach((k) => f[k].addEventListener('input', () => { if (v(k) && $('#e-' + k)) err(k, ''); show(); }));
@@ -958,7 +959,7 @@ STORE.ready.then(function () {
       busy($('[type=submit]', f), async () => {
         const r = await GUILD.add({ name: v('gn'), leader: v('gl'), about: v('ga'), logo });
         if (r.bad) { if (/picture/i.test(r.bad)) return err('gp', r.bad); const at = /in-game/i.test(r.bad) ? 'gl' : 'gn'; err(at, r.bad); return stop(at); }
-        sent = r.id; $('[data-who]', done).textContent = (GUILD.get(r.id) || { name: v('gn') }).name; $('[data-mine]', done).href = `guild?g=${r.id}`; role();
+        sent = r.id; $('[data-who]', done).textContent = (GUILD.get(r.id) || { name: v('gn') }).name; $('[data-mine]', done).href = GUILD.url(r.id); role();
         lenis.scrollTo('.addg', { offset: -100 }); gsap.fromTo(done, { x: -60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: 'expo.out' });
       });
     });
@@ -968,12 +969,13 @@ STORE.ready.then(function () {
 
   /* ───────── a guild's own page ───────── */
   if (here === 'guild') {
-    const gid = q.get('g') || '', TABS = [['', 'Home'], ['members', 'Members'], ['news', 'News and events'], ['photos', 'Photos'], ['apply', 'Apply']], tab = TABS.some(([t]) => t === q.get('tab')) ? q.get('tab') : '';
+    const gid = document.body.dataset.g || q.get('g') || '' /* a guild's own page, /sirius, says which guild it is in data-g */, TABS = [['', 'Home'], ['members', 'Members'], ['news', 'News and events'], ['photos', 'Photos'], ['apply', 'Apply']], tab = TABS.some(([t]) => t === q.get('tab')) ? q.get('tab') : '';
     if (gid === 'conquer') { location.replace('./'); return; }
+    if (gid) document.body.dataset.g = gid;   // for js/pages.js (the Apply and Members tabs): the address loses ?g= once it shows the guild's name
     const head = $('.ghead'), nav = $('.gtabs'), box = $('.gbody'), msg = $('.gsay');
     // the logo in the middle of the menu bar is this guild's own here, and leads to its page; CONQUER's comes back when there is no guild to show
     const mk = $('.nav .mark'), was = mk && [mk.innerHTML, mk.getAttribute('href'), mk.getAttribute('aria-label')];
-    const mark = (g) => { $$('.nav, .sheet').forEach((el) => el.classList.toggle('gnav', !!g)); if (!mk) return; if (g) { mk.innerHTML = crest(g); mk.style.cssText = tint(g); mk.setAttribute('href', `guild?g=${gid}`); mk.setAttribute('aria-label', `${g.name}, guild page`); } else if (mk.style.cssText) { mk.innerHTML = was[0]; mk.style.cssText = ''; mk.setAttribute('href', was[1]); mk.setAttribute('aria-label', was[2]); } mk.classList.remove('gwait'); };
+    const mark = (g) => { $$('.nav, .sheet').forEach((el) => el.classList.toggle('gnav', !!g)); if (!mk) return; if (g) { mk.innerHTML = crest(g); mk.style.cssText = tint(g); mk.setAttribute('href', GUILD.url(gid)); mk.setAttribute('aria-label', `${g.name}, guild page`); } else if (mk.style.cssText) { mk.innerHTML = was[0]; mk.style.cssText = ''; mk.setAttribute('href', was[1]); mk.setAttribute('aria-label', was[2]); } mk.classList.remove('gwait'); };
     const WHAT = { members: ['Members', 'A card for everyone in the guild, with class, level and their own character picture.'], news: ['News and events', 'Its guild wars coming up, with a countdown to the next one, and posts from its leader and officers.'], photos: ['Photos', 'A photo wall the members add to. Only the leader and officers remove photos.'], apply: ['Apply', 'A form for new members. The leader of this guild and the officers they name answer each one.'], look: ['Own look', 'Your own colour and banner picture.'] };
     const ed = $('#gedit'), edb = ed && $('.gedb', ed), edOpen = () => !!ed && ed.classList.contains('on');
     const say = (t, bad) => { if (edOpen()) { if (t) toast(t, !!bad); return; } msg.hidden = !t; msg.textContent = t; msg.classList.toggle('bad', !!bad); if (t) gsap.fromTo(msg, { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: 'expo.out' }); };
@@ -988,7 +990,7 @@ STORE.ready.then(function () {
       head.innerHTML = `<img class="bg" src="${esc(s.src)}"${s.set ? ` srcset="${s.set}" sizes="100vw"` : ''} ${big ? ' fetchpriority="high"' : ''} alt="">${big ? '<div class="dim"></div>' : ''}<div class="shade"></div>${big ? '<div class="count" data-rise="0.5"><div data-fill="count"></div><button class="textlink" type="button" data-news hidden>Latest news</button></div>' : ''}<div class="id">${crest(g)}<h1 class="tall slice" aria-label="${esc(g.name)}"><span class="up" aria-hidden="true">${esc(g.name)}</span><span class="lo" aria-hidden="true">${esc(g.name)}</span><i class="edge" aria-hidden="true"></i></h1></div>`;
       cutTitle($('.slice', head)); document.title = `${g.name}${tab ? ', ' + WHAT[tab][0].toLowerCase() : ''} | CONQUER`;
     };
-    const tabs = (g, own) => { nav.style.cssText = tint(g); nav.innerHTML = TABS.map(([t, l]) => { const shut = t && g.full !== 'yes'; return `<a href="guild?g=${gid}${t ? '&tab=' + t : ''}" class="${t === tab ? 'on' : ''}${shut ? ' shut' : ''}"${t === tab ? ' aria-current="page"' : ''}${shut ? ` aria-label="${l}, locked"` : ''}>${shut ? lock : ''}${l}</a>`; }).join('') + (own ? '<button class="gedit-b" type="button" data-gedit aria-haspopup="dialog" aria-controls="gedit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit my page</button>' : ''); const cur = $('.on', nav); if (cur) nav.scrollLeft = cur.offsetLeft - 18; };
+    const tabs = (g, own) => { nav.style.cssText = tint(g); nav.innerHTML = TABS.map(([t, l]) => { const shut = t && g.full !== 'yes'; return `<a href="${gu(gid, t)}" class="${t === tab ? 'on' : ''}${shut ? ' shut' : ''}"${t === tab ? ' aria-current="page"' : ''}${shut ? ` aria-label="${l}, locked"` : ''}>${shut ? lock : ''}${l}</a>`; }).join('') + (own ? '<button class="gedit-b" type="button" data-gedit aria-haspopup="dialog" aria-controls="gedit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit my page</button>' : ''); const cur = $('.on', nav); if (cur) nav.scrollLeft = cur.offsetLeft - 18; };
 
     const locked = (g, own) => { const [l, what] = WHAT[tab] || WHAT.look; return `<div class="locked">${lock}<div><h2 class="tall">${l} ${tab === 'apply' ? 'is' : 'are'} locked</h2><p>${what} It is part of the full guild page.</p>${unlock(g, own)}</div></div>`; };
     const unlock = (g, own) => (g.full === 'asked' ? `<p class="asked">${own ? "You asked to unlock it. CONQUER's leader will answer you on Discord." : "This guild asked for it. CONQUER's leader has not answered yet."}</p>` : own ? '<button class="cta" type="button" data-unlock>Ask CONQUER to unlock</button>' : `<p class="asked">The leader of ${esc(g.name)} can ask CONQUER to unlock it.</p>`);
@@ -1015,7 +1017,7 @@ STORE.ready.then(function () {
     const offs = (g) => { const l = (g.members || []).filter((m) => m.role !== 'leader');
       if (!l.length) return '<p class="none">No members yet. Players join the Members tab once you or an officer accept their application on the Apply tab. Then you can pick officers here.</p>';
       return `<ul class="oflist">${l.map((m) => { const o = m.role === 'officer'; return `<li${o ? ' class="off"' : ''}><span><b>${esc(m.name)}</b><small>Level ${m.level} ${(jobs[m.job] || jobs.vagrant).name}${o ? ', officer' : ''}</small></span><button class="cta small${o ? ' quiet' : ''}" type="button" data-off="${esc(m.id)}" data-on="${o ? '' : '1'}" data-who="${esc(m.name)}">${o ? 'Make member again' : 'Make officer'}</button></li>`; }).join('')}</ul>`; };
-    const front = (g, own) => { const ap = `guild?g=${gid}&amp;tab=apply`, wp = warPic(g), j = champ();
+    const front = (g, own) => { const ap = gu(gid, 'apply'), wp = warPic(g), j = champ();
       return `${own || g.helps ? '<div class="gpad" data-fill="asks" id="asks"></div>' : ''}<div class="strip" data-fill="strip"></div><div data-fill="recent"></div>`
         + (g.about || own ? `<section class="about"><h2 class="tall h2">${mask('Who', 'we are')}</h2><div data-rise><p>${g.about ? esc(g.about) : `Tell everyone what ${esc(g.name)} is about: press Edit my page, next to the tabs.`}</p></div></section>` : '')
         + `<section class="crew" hidden><div class="top"><h2 class="tall h2">${mask('Leader', 'and officers')}</h2>${own ? '<p>Put your own card on the Members tab to show up here, with the officers you pick.</p>' : ''}</div><div class="crewg" data-fill="crew"></div></section>`
@@ -1026,7 +1028,7 @@ STORE.ready.then(function () {
       return (UI.popPost(gid)
         || `<div class="ask"><h3 class="tall">${own ? 'Schedule a guild war' : `Schedule a guild war with ${esc(g.name)}`}</h3><p>${own ? 'Pick a guild and a day on the calendar. Their leader confirms it with you.' : `Guild leaders: pick a day on the calendar. The leader of ${esc(g.name)} confirms it with you.`}</p><a class="cta bone" href="${own ? 'war' : `war?vs=${gid}`}">Open the calendar</a></div>`)
         + `<div class="bout"${x.w && !x.on ? ` data-at="${x.w.at}"` : ''}>${GV.pop(x.w, x.on, x.r)}</div>`
-        + `<div class="hire"><h3 class="tall">Applications are open</h3><p>Players apply to ${esc(g.name)} right here, on its Apply tab.</p><a class="textlink" href="guild?g=${gid}&amp;tab=apply">Apply to ${esc(g.name)}</a></div>`; };
+        + `<div class="hire"><h3 class="tall">Applications are open</h3><p>Players apply to ${esc(g.name)} right here, on its Apply tab.</p><a class="textlink" href="${gu(gid, 'apply')}">Apply to ${esc(g.name)}</a></div>`; };
     const warBg = (g) => { const c = COLORS[g.color] || COLORS.violet; return `;--gw:${c[1] === '#fff' ? c[0] : `color-mix(in srgb, ${c[0]} 36%, #12071f)`}`; }; // the Guild war panel: the guild's colour, darker when it is a light one
     const put = (el, h) => { if (el._h !== h) { el._h = h; holdFocus(el, () => { el.innerHTML = h; }); } }; // only when it changed: a part that did not change is left alone
 
@@ -1035,13 +1037,13 @@ STORE.ready.then(function () {
       '': {
         build: (g, own) => (isFront(g) ? front(g, own) : `<div class="gcols"><div class="abt"><p class="lead2">${esc(g.about || 'This guild has not written anything yet.')}</p><dl><div><dt>Leader</dt><dd>${esc(g.leader)}</dd></div><div><dt>Discord</dt><dd>${esc(g.discord)}</dd></div></dl>${g.status !== 'approved' ? '' : own ? '<a class="cta" href="war">Schedule a guild war</a>' : `<a class="cta" href="war?vs=${gid}">Schedule a war with this guild</a>`}</div><div><h2 class="tall gh">Guild wars</h2><div data-fill="wars"></div></div></div>${own || g.helps ? '<div data-fill="asks" id="asks"></div>' : ''}`),
         wars: () => { const l = WAR.ahead().filter((w) => WAR.has(w, gid)); return l.length ? `<ul class="wl">${l.map((w) => `<li><a href="match?w=${w.id}"><b class="tall">${WAR.date(w.at, { month: 'short', day: 'numeric' })}</b><span>${esc(w.title)}<small>${WAR.date(w.at, { weekday: 'long' })}, ${WAR.clock(w.at)} Philippine time</small></span></a></li>`).join('')}</ul>` : '<p class="none">No guild war planned.</p>'; },
-        asks: (g, own) => { const a = own ? WAR.waiting(gid) : [], s = own ? WAR.sent(gid) : [], due = own ? WAR.due(gid) : [], n = g.full === 'yes' ? g.people.length : 0; return (n ? `<h2 class="tall gh">New applications</h2><p class="lead2">${n === 1 ? 'One player wants' : `${n} players want`} to join ${esc(g.name)}.</p><a class="cta" href="guild?g=${gid}&amp;tab=apply">Answer ${n === 1 ? 'it' : 'them'}</a>` : !own && g.full === 'yes' ? `<p class="said">You are an officer of ${esc(g.name)}. New applications show up on the <a class="textlink" href="guild?g=${gid}&amp;tab=apply">Apply tab</a>.</p>` : '') + (due.length ? `<h2 class="tall gh">Report the result</h2><div class="reqs">${due.map((w) => warCard(w, `<a class="cta" href="match?w=${w.id}#result">Who won?</a>`)).join('')}</div>` : '') + (a.length ? `<h2 class="tall gh">Waiting for your answer</h2><div class="reqs">${a.map((w) => warCard(w, `<button class="cta" type="button" data-war-a="confirmed" data-id="${w.id}">Confirm</button><button class="cta quiet" type="button" data-war-a="declined" data-id="${w.id}">Decline</button>`)).join('')}</div>` : '') + (s.length ? `<h2 class="tall gh">You asked for</h2><div class="reqs">${s.map((w) => warCard(w, `<button class="cta quiet" type="button" data-war-a="cancelled" data-id="${w.id}">Cancel it</button>`)).join('')}</div>` : ''); },
+        asks: (g, own) => { const a = own ? WAR.waiting(gid) : [], s = own ? WAR.sent(gid) : [], due = own ? WAR.due(gid) : [], n = g.full === 'yes' ? g.people.length : 0; return (n ? `<h2 class="tall gh">New applications</h2><p class="lead2">${n === 1 ? 'One player wants' : `${n} players want`} to join ${esc(g.name)}.</p><a class="cta" href="${gu(gid, 'apply')}">Answer ${n === 1 ? 'it' : 'them'}</a>` : !own && g.full === 'yes' ? `<p class="said">You are an officer of ${esc(g.name)}. New applications show up on the <a class="textlink" href="${gu(gid, 'apply')}">Apply tab</a>.</p>` : '') + (due.length ? `<h2 class="tall gh">Report the result</h2><div class="reqs">${due.map((w) => warCard(w, `<a class="cta" href="match?w=${w.id}#result">Who won?</a>`)).join('')}</div>` : '') + (a.length ? `<h2 class="tall gh">Waiting for your answer</h2><div class="reqs">${a.map((w) => warCard(w, `<button class="cta" type="button" data-war-a="confirmed" data-id="${w.id}">Confirm</button><button class="cta quiet" type="button" data-war-a="declined" data-id="${w.id}">Decline</button>`)).join('')}</div>` : '') + (s.length ? `<h2 class="tall gh">You asked for</h2><div class="reqs">${s.map((w) => warCard(w, `<button class="cta quiet" type="button" data-war-a="cancelled" data-id="${w.id}">Cancel it</button>`)).join('')}</div>` : ''); },
         // the front page parts that follow every change (a guild with the full page)
         count: () => { const x = wars(), h = GV.hero(x.w, x.on, x.r); return x.w && !x.on ? `<div data-at="${x.w.at}">${h}</div>` : h; },
         strip: (g) => { const n = GUILD.team(gid).length, t = WAR.table().find((r) => r.g.id === gid) || { w: 0, d: 0, l: 0 }, k = (v, one, many) => `${v} ${v === 1 ? one : many}`;
           const rec = t.w + t.d + t.l ? [t.w ? k(t.w, 'win', 'wins') : '', t.l ? k(t.l, 'loss', 'losses') : '', t.d ? k(t.d, 'draw', 'draws') : ''].filter(Boolean).join(', ') : 'No result yet';
           return `<div><b>${esc(g.leader)}</b>guild leader</div><div><b>${esc(g.discord)}</b>the leader's Discord</div><div><b>${n ? k(n, 'member', 'members') : 'No member cards yet'}</b>${n ? 'on the Members tab' : 'players add theirs on the Members tab'}</div><div><b>${rec}</b>guild war record</div>`; },
-        crew: (g, own) => { const all = GUILD.team(gid), l = all.filter((m) => m.role), rest = all.length - l.length, to = `guild?g=${gid}&amp;tab=members`;
+        crew: (g, own) => { const all = GUILD.team(gid), l = all.filter((m) => m.role), rest = all.length - l.length, to = gu(gid, 'members');
           return l.map((m, i) => mate(m, i, `${to}&amp;m=${m.id}`)).join('') + (own && !all.some((m) => m.role === 'leader') ? `<div class="rest"><p class="tall">Your card here</p><a class="cta" href="${to}">Put yourself on the list</a></div>` : '')
             + (l.length ? `<div class="rest">${rest ? `<p class="tall">And ${rest} more</p>` : ''}<a class="cta" href="${to}">See all members</a></div>` : ''); },
         recent: () => UI.recent(gid),   // its newest post, under the strip
@@ -1051,7 +1053,7 @@ STORE.ready.then(function () {
       },
       members: {
         // the same parts as CONQUER's Members page: your card, a class filter, the cards, and a pop-up card. js/pages.js fills them (roster)
-        build: (g) => `<div class="groster" data-roster><div class="intro"><p>The people in ${esc(g.name)}. Filter by class, or tap anyone to see their card.</p><div class="waitnote" hidden><a class="cta" data-w="players" href="guild?g=${gid}&amp;tab=apply" hidden>Players waiting for approval</a></div></div><section class="mine" aria-label="Your card" hidden></section><div class="filter" hidden><div class="set" role="group" aria-label="Filter by class"></div><input type="search" placeholder="Search a name" aria-label="Search members"></div><section class="roster" aria-live="polite"></section></div>`,
+        build: (g) => `<div class="groster" data-roster><div class="intro"><p>The people in ${esc(g.name)}. Filter by class, or tap anyone to see their card.</p><div class="waitnote" hidden><a class="cta" data-w="players" href="${gu(gid, 'apply')}" hidden>Players waiting for approval</a></div></div><section class="mine" aria-label="Your card" hidden></section><div class="filter" hidden><div class="set" role="group" aria-label="Filter by class"></div><input type="search" placeholder="Search a name" aria-label="Search members"></div><section class="roster" aria-live="polite"></section></div>`,
       },
       news: {
         // CONQUER's News and events page in the guild's own colour (part 4, 19 December 2026): the countdown to its next guild war (or its
@@ -1101,6 +1103,12 @@ STORE.ready.then(function () {
         edDraw(null, false);
         box.innerHTML = no && no.mine && no.status === 'declined' ? `<div class="locked"><div><h2 class="tall">Not approved</h2><p>CONQUER's leader did not approve ${esc(no.name)}. If a detail was wrong, you can add your guild again.</p><a class="cta" href="add-guild">Add your guild again</a></div></div>` : '<div class="locked"><div><h2 class="tall">No guild here</h2><p>This guild is not on the site, or it is still waiting for approval.</p><a class="cta" href="guilds">See all guilds</a></div></div>'; return;
       }
+      // the address shows the guild's name (sirius?tab=news), also when the page was opened by its code (guild?g=...) or the guild was
+      // renamed meanwhile (21 December 2026). Only for a guild on the site: one that waits for approval has no page of its own yet
+      if (g.status === 'approved') {
+        const more = Object.fromEntries([...new URLSearchParams(location.search)].filter(([k]) => k !== 'g' && k !== 'tab')), want = new URL(GUILD.url(g, tab, more), location.href);
+        if (!/\/guild(\.html)?$/.test(want.pathname) && want.pathname + want.search !== location.pathname + location.search) history.replaceState(history.state, '', want.pathname + want.search + location.hash);
+      }
       const c = myRow(), now = JSON.stringify([c ? [c.team, c.status, c.id].join() : '', own, !!g.helps, g.status, g.full, g.name, g.logo, g.color, g.banner, g.leader, g.discord, g.about, !!ME.user()]);
       if (now !== sig) {
         sig = now; head.hidden = nav.hidden = false; top(g); tabs(g, own); box.style.cssText = tint(g) + warBg(g); box.classList.toggle('gfront', isFront(g));
@@ -1130,7 +1138,7 @@ STORE.ready.then(function () {
         lead: () => `Everyone can read it. Members of ${(GUILD.get(gid) || {}).name || 'this guild'} get a notification.`,
         notes: () => { const g = GUILD.get(gid) || { name: '', at: 0 }, own = !!g.mine;
           return [{ at: g.at, t: own ? 'Schedule a guild war' : `Schedule a guild war with ${g.name}`, x: own ? 'Pick a guild and a day on the calendar. Once their leader confirms it, the war shows up here and on your Home tab for everyone to see.' : `Guild leaders can pick a day on the calendar. The leader of ${g.name} confirms it with you first, then the war goes up on this page for everyone to see.`, a: [own ? 'war' : `war?vs=${gid}`, 'Open the calendar'] },
-            { at: g.at, t: 'Applications are open', x: `${g.name} takes new members of every class. Sign in with Discord, fill in the form, and its leader or one of their officers messages you. Still leveling? Apply anyway.`, a: [`guild?g=${gid}&amp;tab=apply`, `Apply to ${g.name}`] }]; } }) : null;
+            { at: g.at, t: 'Applications are open', x: `${g.name} takes new members of every class. Sign in with Discord, fill in the form, and its leader or one of their officers messages you. Still leveling? Apply anyway.`, a: [gu(gid, 'apply'), `Apply to ${g.name}`] }]; } }) : null;
       pics = gw ? UI.wall({ root: gw, pop: $('#light'), list: () => GUILD.photos(gid), can: () => GUILD.shares(gid), boss: () => !!(GUILD.get(gid) || {}).helps, add: (...a) => GALLERY.add(...a, gid), edit: GALLERY.edit, drop: GALLERY.drop, back: gw,
         none: (can) => { const g = GUILD.get(gid); return can ? 'No photos yet. Share the first one with <b>Add photos</b>.' : `No photos yet. The members of ${esc(g ? g.name : 'this guild')} will share them here.`; } }) : null;
     };

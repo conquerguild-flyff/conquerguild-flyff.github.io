@@ -668,3 +668,8 @@ body.devas::after { content: ""; position: fixed; inset: 0; z-index: 120; border
   .gedit .lockl { grid-template-columns: 1fr; }
   .oflist li { flex-wrap: wrap; }
 }
+
+/* the page for an address that is not on the site (404.html): hidden while it looks for a guild of that name (21 December 2026) */
+html.look main, html.look footer { visibility: hidden; }
+.lost > .locked { margin: 90px var(--pad) 110px; }
+@media (max-width: 767px) { .lost > .locked { margin: 46px 16px 64px; } }

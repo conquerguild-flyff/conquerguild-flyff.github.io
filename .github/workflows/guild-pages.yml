@@ -1,0 +1,41 @@
+# Gives every guild on the site a page at its own short address, conquerguild-flyff.github.io/sirius, with that guild's name and
+# logo in the link preview (for example when the link is shared in Discord).
+#
+# Every 15 minutes this reads the guild list (the public one every visitor's browser reads) and makes the pages of a guild that was
+# added or renamed, and takes away the page of a guild that left. The work is done by .github/scripts/guild-pages.js. Until a new
+# guild's page is made, its short address still opens its page, through the site's "page not found" page (404.html).
+name: Make the guild pages
+
+on:
+  schedule:
+    - cron: '4,19,34,49 * * * *'
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # to save the pages
+  pages: write     # to ask for a new build of the site
+  actions: write   # to keep this job switched on
+
+concurrency:
+  group: guild-pages
+  cancel-in-progress: false
+
+jobs:
+  make:
+    name: Make the guild pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the pages and save what changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/guild-pages.js
+      - name: Keep this job switched on
+        # GitHub switches scheduled jobs off when a repository has had no changes for 60 days.
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/guild-pages.yml/enable"

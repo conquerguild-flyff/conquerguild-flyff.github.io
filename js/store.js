@@ -88,7 +88,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
 
   /* ───────── the copy this visitor may see ───────── */
   // on a guild's page its long lists come along; on our News and events page the comments under our posts ('conquer', 20 December 2026)
-  const GID = /\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : /\/events(\.html)?$/.test(location.pathname) ? 'conquer' : null;
+  // (a guild's own page, /sirius, says which guild it is in data-g: 21 December 2026)
+  const GID = document.body.dataset.g || (/\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : /\/events(\.html)?$/.test(location.pathname) ? 'conquer' : null);
   const WID = /\/match(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('w') || null : null; // on a war's page the line-ups of an older war come along
   const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [], card: null, notes: [], news: [] });
   const sigOf = (s) => JSON.stringify({ ...s, now: 0 });
@@ -230,7 +231,19 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     // applications to a guild: its leader and the officers its leader named answer them (the server sends them to those people only)
     take: (gid, iid, ok) => change('guild_take', { p_gid: gid, p_iid: iid, p_ok: !!ok }),       // accepted: onto that guild's Members tab
     officer: (gid, pid, add) => change('guild_officer', { p_gid: gid, p_pid: pid, p_add: !!add }), // the leader makes one of its accepted members an officer, or a member again
+    // The address of a guild's page (21 December 2026, Alfred: "put there /guildname instead of those numbers and letters"): its name
+    // (sirius), with a tab (sirius?tab=news) and more (sirius?tab=members&m=...). A guild that is not on the site (yet) keeps
+    // guild?g=its code; CONQUER is the front page. Plain text: in HTML it still needs esc()
+    url: (g, tab, more) => {
+      const id = typeof g === 'string' ? g : g && g.id; if (!id) return 'guilds'; if (id === 'conquer') return './';
+      const s = slugs().get(id), q = new URLSearchParams(s ? {} : { g: id }); if (tab) q.set('tab', tab); Object.entries(more || {}).forEach(([k, v]) => q.set(k, v));
+      const t = q.toString(); return (s || 'guild') + (t ? '?' + t : '');
+    },
+    // the guild whose page has this address (sirius), or null
+    bySlug: (s) => { s = String(s || '').toLowerCase(); for (const [id, x] of slugs()) if (x === s) return find(id); return null; },
   };
+  let slugsOf = null, slugMap = new Map();
+  const slugs = () => { if (slugsOf !== snap) { slugsOf = snap; slugMap = window.SLUG ? SLUG.all(snap.guilds) : new Map(); } return slugMap; };   // worked out again only when new data came
 
   /* ───────── CONQUER's own players: apply, get accepted, then put up your own picture (TEAM.edit and TEAM.photo also work on a card in another guild) ───────── */
   const RANK = { leader: 'Guild leader', officer: 'Officer' }, order = (m) => (m.role === 'leader' ? 0 : m.role === 'officer' ? 1 : 2);
