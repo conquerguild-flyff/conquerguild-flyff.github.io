@@ -440,6 +440,7 @@ window.UI = (() => {
     like: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>',
     talk: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.2v15.6L19.5 12Z"/></svg>',
+    down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
   };
   // a person at the top of a pop-up: their Discord picture or their first letter, their name, and a line under it (sub is HTML)
   const av = (name, img) => (img ? `<img class="av" src="${esc(img)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" aria-hidden="true">${esc(([...String(name || '?')][0] || '?').toUpperCase())}</span>`);
@@ -494,6 +495,8 @@ window.UI = (() => {
     let editing = keep.editing || '', told = { id: '' }, toldT = 0, heard = null;      // the comment being corrected; a sentence under one post; the comments already there
     const open = keep.open || (keep.open = new Set()), going = new Set();                         // posts with all their comments shown; a like or a comment on its way
     list.tabIndex = -1;   // where the keyboard goes after a post is deleted
+    // Older posts (21 December 2026): what is searched, the month picked, how many rows show, and the rows opened to their whole post
+    const TOP = 4, ROWS = 10, arch = keep.arch || (keep.arch = { q: '', m: '', n: ROWS, open: new Set() }), tid = String(o.team).replace(/[^\w-]/g, '');
     // a post without a picture of its own is text only; the two notes keep their game pictures. Beside a post's date its leader and officers
     // get three dots with Edit post and Delete post (Alfred, 2026-12-20: "make a 3 dot button for edit delete just like how facebook post
     // are made"). Under it come its likes and comments (foot). Each button has an id, so the keyboard keeps its place when posts are drawn again
@@ -609,6 +612,35 @@ window.UI = (() => {
       let ok = true; try { await navigator.clipboard.writeText(url); } catch { const t = document.createElement('textarea'); t.value = url; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); }
       const s = $('span', b); if (!s) return; s.textContent = ok ? 'Link copied' : 'Could not copy the link'; clearTimeout(b._t); b._t = setTimeout(() => { s.textContent = 'Share'; }, 2000);
     };
+    // Older posts: everything after the newest four, as short rows, newest first. A row: its day, its title, the start of its text, who
+    // wrote it, its likes and comments, its picture small; pressed, the whole post opens under it (and closes again)
+    const monthOf = (at) => WAR.dayOf(at).slice(0, 7), monthName = (at) => WAR.date(at, { month: 'long', year: 'numeric' });
+    const fold = (t) => String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const olds = () => NEWS.list(o.team).slice(TOP);
+    const found = (l) => { const q = fold(arch.q).trim().split(/\s+/).filter(Boolean); return l.filter((p) => (!arch.m || monthOf(p.at) === arch.m) && q.every((w) => fold(`${p.title} ${p.text} ${p.by}`).includes(w))); };
+    const item = (p) => ({ id: p.id, at: p.at, by: p.by, t: p.title, x: p.text, p: p.bigUrl ? p : null, ed: !!p.edited, pin: !!p.pinned });
+    const orow = (p, can) => {
+      const id = esc(p.id), on = arch.open.has(p.id), lk = p.likes || 0, n = p.ncom || 0, cut = String(p.text || '').replace(/\s+/g, ' ').trim();
+      return `<li class="orow${on ? ' on' : ''}"><button class="ohit" type="button" id="oh-${id}" data-orow="${id}" aria-expanded="${on}"><span class="od"><b class="tall">${WAR.date(p.at, { day: 'numeric' })}</b><small>${WAR.date(p.at, { month: 'short', year: 'numeric' })}</small></span>`
+        + `<span class="ot"><b>${esc(p.title)}</b><small class="ox">${esc(cut.length > 140 ? cut.slice(0, 137) + '...' : cut)}</small><small class="om">${p.by ? `By ${esc(p.by)}` : ''}${lk ? `<span>${ICON.like}${lk}</span>` : ''}${n ? `<span>${ICON.talk}${n}</span>` : ''}${p.edited ? '<span>Edited</span>' : ''}</small></span>`
+        + `${p.smallUrl ? `<img src="${esc(p.smallUrl)}" alt="" loading="lazy">` : ''}<i class="oa">${ICON.down}</i></button>${on ? art(item(p), false, can) : ''}</li>`;
+    };
+    const orows = (can) => {
+      const all = olds(), l = found(all), vis = l.slice(0, arch.n), mm = arch.m && all.find((p) => monthOf(p.at) === arch.m);
+      if (!l.length) return `<li class="onone"><p>${arch.q.trim() ? `No older post has "${esc(arch.q.trim())}"${mm ? ` in ${esc(monthName(mm.at))}` : ''}.` : 'No older post in that month.'}</p><button class="textlink" type="button" id="oclear-${tid}" data-oclear>Show every older post</button></li>`;
+      return vis.map((p) => orow(p, can)).join('') + (l.length > vis.length ? `<li class="omore"><button class="cta small" type="button" id="omore-${tid}" data-omore>Show ${Math.min(ROWS, l.length - vis.length)} more</button><span>${vis.length} of ${l.length}</span></li>` : '');
+    };
+    const older = (can) => {
+      const all = olds(); if (!all.length) return '';
+      const months = []; all.forEach((p) => { const k = monthOf(p.at), m = months.find((x) => x[0] === k); if (m) m[2]++; else months.push([k, monthName(p.at), 1]); });
+      if (arch.m && !months.some((m) => m[0] === arch.m)) arch.m = '';
+      return `<section class="older" aria-labelledby="ot-${tid}"><div class="ohead"><h3 class="tall" id="ot-${tid}">Older posts</h3><span>${all.length} ${all.length === 1 ? 'post' : 'posts'}</span></div>`
+        + `<div class="ofind" role="search"><label class="vh" for="oq-${tid}">Search older posts</label><input id="oq-${tid}" type="search" placeholder="Search older posts" autocomplete="off" maxlength="60" value="${esc(arch.q)}">`
+        + `<label class="vh" for="om-${tid}">Month</label><select id="om-${tid}"><option value="">Every month</option>${months.map(([k, l, c]) => `<option value="${k}"${arch.m === k ? ' selected' : ''}>${l} (${c})</option>`).join('')}</select></div>`
+        + `<ol class="orows" aria-live="polite">${orows(can)}</ol></section>`;
+    };
+    // the rows alone drawn anew (a search, a month, Show more, a row opened): the search box keeps its place, a comment being written stays
+    const redrawRows = () => { const ol = $('.orows', list); if (!ol) return; keepTyped(ol, () => { ol.innerHTML = orows(NEWS.can(o.team)); feet(); const m = menuOf(menuAt); if (m) show(m, true); else menuAt = ''; }); $$('.cw textarea', ol).forEach(grow); ScrollTrigger.refresh(); };
     const draw = () => {
       if (!root.isConnected) return;
       const can = NEWS.can(o.team), posts = NEWS.list(o.team), notes = o.notes(), now = JSON.stringify([posts.map((p) => [p.id, p.big, p.by, p.title, p.text, p.edited || 0, !!p.pinned]), can, notes]);
@@ -616,8 +648,14 @@ window.UI = (() => {
       if (now === sig) { if (feet()) ScrollTrigger.refresh(); return; }   // only likes or comments changed
       sig = now;
       const pics = newsArt(o.team);
-      const items = [...posts.map((p) => ({ id: p.id, at: p.at, by: p.by, t: p.title, x: p.text, p: p.bigUrl ? p : null, ed: !!p.edited, pin: !!p.pinned })), ...notes.map((x, i) => ({ ...x, k: pics[i] }))];
+      // came from a link to an older post (a notification, Share): it opens among Older posts, with nothing searched or picked
+      if (!jumped && /^#p-/.test(location.hash) && performance.now() - born < 9000) {
+        let hid = location.hash.slice(3); try { hid = decodeURIComponent(hid); } catch { /* a damaged link: as it is */ }
+        const i = posts.slice(TOP).findIndex((p) => p.id === hid); if (i >= 0) { arch.open.add(hid); arch.q = ''; arch.m = ''; arch.n = Math.max(arch.n, Math.ceil((i + 1) / ROWS) * ROWS); }
+      }
+      const items = [...posts.slice(0, TOP).map(item), ...notes.map((x, i) => ({ ...x, k: pics[i] }))];
       let h = ''; for (let i = 0; i < items.length; i += 2) h += `<div class="grid">${art(items[i], true, can)}${items[i + 1] ? `<div class="side">${art(items[i + 1], false, can)}</div>` : ''}</div>`;
+      h = items.length ? h + older(can) : `<p class="none nnone">No posts yet.${can ? ' Write the first one in the bar above.' : ''}</p>`;
       keepTyped(list, () => { list.innerHTML = h; feet(true); const m = menuOf(menuAt); if (m) show(m, true); else menuAt = ''; });   // a comment being written and an open menu stay
       $$('.cw textarea', list).forEach(grow);
       if (seen) $$('.post[id]', list).forEach((a) => { if (!seen.has(a.id)) gsap.from(a, { y: 50, opacity: 0, duration: 0.9, ease: 'expo.out', clearProps: 'transform,opacity' }); }); // a post that just came
@@ -627,6 +665,12 @@ window.UI = (() => {
       ScrollTrigger.refresh();
     };
     list.addEventListener('click', (e) => {
+      const ob = e.target.closest('[data-orow], [data-omore], [data-oclear]');
+      if (ob) {
+        if (ob.dataset.orow) { const id = ob.dataset.orow; if (arch.open.has(id)) arch.open.delete(id); else arch.open.add(id); redrawRows(); return; }
+        if ('omore' in ob.dataset) { const was = arch.n; arch.n += ROWS; redrawRows(); const r = $$('.orows .ohit', list)[was]; if (r) r.focus({ preventScroll: true }); return; }
+        arch.q = ''; arch.m = ''; arch.n = ROWS; const q = document.getElementById('oq-' + tid), m = document.getElementById('om-' + tid); if (q) q.value = ''; if (m) m.value = ''; redrawRows(); if (q) q.focus({ preventScroll: true }); return;   // Show every older post
+      }
       const b = e.target.closest('button'), a = b && b.closest('.post[id]'); if (!a) return;
       const id = a.id.slice(2), k = b.closest('.cmt[id]'), cid = k ? k.id.slice(2) : '';
       if ('dots' in b.dataset) { const mid = b.getAttribute('aria-controls'), was = menuAt === mid; shut(); const m = !was && menuOf(mid); if (m) { show(m, true); menuAt = mid; $('button', m).focus({ preventScroll: true }); } return; }
@@ -656,6 +700,8 @@ window.UI = (() => {
       const l = $$('button', m), i = l.indexOf(t), j = { ArrowDown: i + 1, ArrowUp: i - 1 + l.length, Home: 0, End: l.length - 1 }[e.key];
       if (j !== undefined) { e.preventDefault(); l[j % l.length].focus(); }
     });
+    list.addEventListener('input', (e) => { if (e.target.id === 'oq-' + tid) { arch.q = e.target.value; arch.n = ROWS; redrawRows(); } });
+    list.addEventListener('change', (e) => { if (e.target.id === 'om-' + tid) { arch.m = e.target.value; arch.n = ROWS; redrawRows(); } });
     list.addEventListener('input', (e) => { const t = e.target; if (t.tagName === 'TEXTAREA' && t.closest('.cw')) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; } });   // (also when emptied: back to one line)   // the box grows with what is typed
     list.addEventListener('submit', (e) => {
       e.preventDefault(); const f = e.target, a = f.closest('.post[id]'); if (!a) return; const id = a.id.slice(2), t = $('textarea', f), x = t.value.trim();

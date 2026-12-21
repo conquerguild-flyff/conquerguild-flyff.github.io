@@ -85,15 +85,15 @@ if (require.main === module) (async () => {
   const api = async (method, url, body, soft) => {
     const r = await fetch(R + url, { method, headers: H, body: body ? JSON.stringify(body) : undefined });
     if (!r.ok && !soft) throw new Error(`${method} ${url} -> ${r.status} ${(await r.text()).slice(0, 300)}`);
-    return r.ok ? (r.status === 204 ? {} : r.json()) : { status: r.status };
+    return r.ok ? (r.status === 204 ? {} : r.json()) : { failed: r.status };
   };
   const head = require('child_process').execSync('git rev-parse HEAD', { cwd: root }).toString().trim(), base = await api('GET', '/git/commits/' + head);
   const tree = await api('POST', '/git/trees', { base_tree: base.tree.sha, tree: [...changed.map(([p, t]) => ({ path: p, mode: '100644', type: 'blob', content: t })), ...gone.map((p) => ({ path: p, mode: '100644', type: 'blob', sha: null }))] });
   const what = [...changed.map(([p]) => p).filter((p) => p !== LIST).map((p) => p.replace('.html', '')), ...gone.map((p) => p.replace('.html', '') + ' (removed)')];
   const commit = await api('POST', '/git/commits', { message: `Guild pages: ${what.join(', ') || 'the list'}`, tree: tree.sha, parents: [head] });
   const moved = await api('PATCH', '/git/refs/heads/' + branch, { sha: commit.sha, force: false }, true);
-  if (moved.status) { console.log('The site changed while the pages were made. Nothing was saved; the next run makes them again.'); return; }
+  if (moved.failed) { console.log('The site changed while the pages were made. Nothing was saved; the next run makes them again.'); return; }
   console.log('Saved', what.join(', '), 'as', commit.sha.slice(0, 7));
   const b = await api('POST', '/pages/builds', null, true); // the site is built again with the new pages
-  console.log(b.status ? `Asking for a new build of the site answered ${b.status}; GitHub builds it after the change anyway.` : 'Asked GitHub to build the site again.');
+  console.log(b.failed ? `Asking for a new build of the site answered ${b.failed}; GitHub builds it after the change anyway.` : 'Asked GitHub to build the site again.');
 })().catch((e) => { console.error(e.message); process.exit(1); });

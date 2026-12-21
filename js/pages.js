@@ -189,11 +189,11 @@ STORE.ready.then(function () {
 
   /* ───────── our news on News and events: our leader and officers post it, with the same parts as every guild's tab (UI.news) ───────── */
   if (page === 'events') {
-    const D18 = Date.UTC(2026, 11, 18);
+    // only the posts (Alfred, 2026-12-21: "please remove this already and replace with the post": the two fixed cards, Schedule a guild
+    // war with us and Applications are open, are gone)
     const draw = UI.news({ root: $('section.news'), team: 'conquer',
       lead: () => 'Everyone can read it. CONQUER members get a notification.',
-      notes: () => [{ at: D18, t: 'Schedule a guild war with us', x: 'Guild leaders can add their guild and pick a day on our calendar. Our leader confirms it with you first, then the war goes up on the front page for everyone to see.', a: ['war', 'Open the calendar'] },
-        { at: D18, t: 'Applications are open', x: 'We are taking new members of every class. Sign in with Discord, fill in the form, and an officer will message you. Still leveling? Apply anyway.', a: ['apply', 'Apply to CONQUER'] }] });
+      notes: () => [] });
     document.addEventListener('store', draw);
   }
 
