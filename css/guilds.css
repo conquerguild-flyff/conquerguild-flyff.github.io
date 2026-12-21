@@ -32,22 +32,23 @@ input[type="file"]:hover::file-selector-button { background: var(--violet); }
 @media (max-width: 1300px) { .lp .nav .acct .me { display: none; } }
 @media (max-width: 1360px) { .lp.belled .nav .acct .me { display: none; } }   /* the bell needs that room too */
 body:not(.staff) .staffonly { display: none; }
-.lead .gh { scroll-margin-top: 110px; }
+.lead .gh { scroll-margin-top: calc(110px + var(--tk)); }
 .todo { margin-bottom: 10px; }
 .todo .tlist { display: flex; flex-wrap: wrap; gap: 12px; }
 @media (max-width: 1400px) { .signed .nav .r .lg { display: none; } .nav .acct .me { max-width: 110px; } }
 
 /* a short message over the page, and a button that is waiting for the server */
-.toast { position: fixed; left: 50%; top: 92px; z-index: 95; width: max-content; max-width: min(600px, calc(100vw - 28px)); background: var(--pale); color: var(--ink); font-weight: 600; padding: 13px 24px 13px 18px; border-left: 8px solid var(--violet); box-shadow: 0 18px 50px rgba(4, 2, 8, 0.65); opacity: 0; visibility: hidden; transform: translate(-50%, -14px); transition: opacity 0.3s, transform 0.3s var(--ease), visibility 0s 0.3s; pointer-events: none; }
+.toast { position: fixed; left: 50%; top: calc(92px + var(--tk)); z-index: 95; width: max-content; max-width: min(600px, calc(100vw - 28px)); background: var(--pale); color: var(--ink); font-weight: 600; padding: 13px 24px 13px 18px; border-left: 8px solid var(--violet); box-shadow: 0 18px 50px rgba(4, 2, 8, 0.65); opacity: 0; visibility: hidden; transform: translate(-50%, -14px); transition: opacity 0.3s, transform 0.3s var(--ease), visibility 0s 0.3s; pointer-events: none; }
 .toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity 0.3s, transform 0.3s var(--ease); }
 .toast.bad { background: #ff9be0; border-left-color: var(--ink); }
+.toast .textlink { margin-left: 6px; color: var(--ink); font-weight: 700; }   /* a visitor's Sign in in it (21 December 2026) */
 .wait { opacity: 0.55; cursor: progress; }
 
 /* chat button */
 .chatb { position: fixed; right: 14px; bottom: 12px; z-index: 44; background: var(--pale); color: var(--ink); font-weight: 700; padding: 11px 30px; clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%); transition: background 0.2s; }
 .chatb:hover, .chatb:focus-visible { background: var(--orchid); }
 .chatb.off { visibility: hidden; }
-.chat { position: fixed; right: 14px; bottom: 12px; z-index: 60; width: 370px; height: min(540px, calc(100dvh - 110px)); display: grid; grid-template-rows: auto 1fr auto auto; background: var(--deep); border: 1px solid #58337f; box-shadow: 0 24px 60px rgba(4, 2, 8, 0.7); }
+.chat { position: fixed; right: 14px; bottom: 12px; z-index: 60; width: 370px; height: min(540px, calc(100dvh - 110px - var(--tk))); display: grid; grid-template-rows: auto 1fr auto auto; background: var(--deep); border: 1px solid #58337f; box-shadow: 0 24px 60px rgba(4, 2, 8, 0.7); }
 .chat header { position: relative; background: var(--violet); color: #fff; padding: 16px 60px 14px 18px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), 0 100%); }
 .chat header h2 { font-size: 34px; }
 .chat .x { right: 8px; top: 6px; width: 40px; height: 40px; background: none; font-size: 28px; }
@@ -57,6 +58,7 @@ body:not(.staff) .staffonly { display: none; }
 .chat li > div { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .chat li:first-child { margin-top: auto; }
 .chat .by { font-size: 14px; font-weight: 700; color: var(--orchid); }
+.chat .cr.free { --gc: var(--edge); --gi: var(--orchid); }   /* someone in no guild: the plain shield the empty slots use */
 .chat time { font-weight: 400; color: var(--haze); }
 .chat li button { flex: none; width: 30px; height: 30px; font-size: 20px; line-height: 1; color: var(--haze); }
 .chat li button:hover { background: var(--edge); color: #fff; }
@@ -242,7 +244,7 @@ body:not(.staff) .staffonly { display: none; }
   .sheet .acct .textlink { color: #fff; border-color: var(--ink); font-weight: 700; }
   .sheet .lpage { flex-basis: 100%; color: #fff; font-size: 21px; font-weight: 800; }
   .sheet .cnt { background: var(--ink); color: #fff; font-size: 16px; height: 28px; min-width: 28px; }
-  .toast { top: 74px; }
+  .toast { top: calc(74px + var(--tk)); }
   .chatb { right: 8px; bottom: 8px; padding: 8px 20px; font-size: 15px; }
   .chat { left: 0; right: 0; bottom: 0; width: auto; height: min(560px, 82dvh); border-width: 1px 0 0; }
   .sheet > a { font-size: 17vw; }
@@ -381,7 +383,7 @@ main, .chat, .toast { overflow-wrap: anywhere; }
 .lbs > .hint { margin-top: 10px; }
 .lbs .req .nt { font-weight: 700; font-size: 18px; }
 select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run under the arrow */
-@media (min-width: 768px) and (min-height: 780px) { .war .cal { position: sticky; top: 104px; } } /* the calendar stays in view while the long form is filled in */
+@media (min-width: 768px) and (min-height: 780px) { .war .cal { position: sticky; top: calc(104px + var(--tk)); } } /* the calendar stays in view while the long form is filled in */
 
 @media (max-width: 767px) {
   .ann, .after { grid-template-columns: minmax(0, 1fr); gap: 30px; padding: 26px var(--pad) 30px; }
@@ -452,7 +454,7 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
   .nav .l { display: none; }
   .nav .mark { justify-self: start; }
   .burger { display: grid; }
-  .sheet { position: fixed; inset: 0; z-index: 45; background: var(--violet); color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 120px var(--pad) 40px; clip-path: polygon(0 0, 100% 0, 100% 0, 0 0); visibility: hidden; transition: clip-path 0.5s var(--ease), visibility 0s 0.5s; }
+  .sheet { position: fixed; inset: 0; z-index: 45; background: var(--violet); color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: calc(120px + var(--tk)) var(--pad) 40px; clip-path: polygon(0 0, 100% 0, 100% 0, 0 0); visibility: hidden; transition: clip-path 0.5s var(--ease), visibility 0s 0.5s; }
   .sheet.on { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); visibility: visible; transition: clip-path 0.5s var(--ease); }
   .sheet > a { font-size: min(17vw, 9.2vh); line-height: 0.86; }
   @supports (height: 1svh) { .sheet > a { font-size: min(17vw, 9.2svh); } }
@@ -536,7 +538,7 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
 .bellb .cnt { position: absolute; top: 0; right: -5px; min-width: 22px; height: 20px; padding: 0 6px; display: grid; place-items: center; margin: 0; background: var(--orchid); color: var(--ink); font-size: 12px; font-weight: 800; line-height: 1; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); justify-content: center; gap: 0; }
 .bellb .cnt[hidden] { display: none; }
 .bellopen .nav { z-index: 65; }   /* the open list stays above the chat */
-.notes { position: absolute; left: -12px; top: calc(100% + 12px); width: 410px; max-height: min(580px, calc(100dvh - 104px)); display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--deep); border: 1px solid #58337f; box-shadow: 0 24px 60px rgba(4, 2, 8, 0.72); white-space: normal; text-align: left; }
+.notes { position: absolute; left: -12px; top: calc(100% + 12px); width: 410px; max-height: min(580px, calc(100dvh - 104px - var(--tk))); display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--deep); border: 1px solid #58337f; box-shadow: 0 24px 60px rgba(4, 2, 8, 0.72); white-space: normal; text-align: left; }
 .notes[hidden] { display: none; }
 .notes header { display: flex; align-items: center; justify-content: space-between; gap: 14px; background: var(--violet); color: #fff; padding: 14px 18px 18px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), 0 100%); }
 .notes header .tall { font-size: 30px; } /* a p, not a heading: the panel sits in the menu bar, before the page h1 */
@@ -554,7 +556,7 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
 .notes .none { padding: 18px; color: var(--haze); }
 @media (max-width: 767px) {
   .bellb { width: 42px; height: 42px; }
-  .notes { position: fixed; left: 0; right: 0; top: 64px; width: auto; max-height: calc(100dvh - 72px); border-width: 1px 0; }
+  .notes { position: fixed; left: 0; right: 0; top: calc(64px + var(--tk)); width: auto; max-height: calc(100dvh - 72px - var(--tk)); border-width: 1px 0; }
   .notes header .tall { font-size: 27px; }
 }
 @media (min-width: 768px) and (max-width: 1199px) {   /* where the menu bar is full: "Schedule a war" makes room for the bell */
@@ -667,6 +669,27 @@ body.devas::after { content: ""; position: fixed; inset: 0; z-index: 120; border
   .gedit .scn { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gedit .lockl { grid-template-columns: 1fr; }
   .oflist li { flex-wrap: wrap; }
+}
+
+/* the war page: Share for everyone; Edit war (a pop-up) and Delete war (asks first) for CONQUER's leader and officers (21 December 2026) */
+.wacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.wact { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 8px 18px 8px 14px; font-weight: 600; color: #ddd3ee; box-shadow: inset 0 0 0 1px var(--edge); transition: background 0.2s, color 0.2s; }
+.wact:hover, .wact:focus-visible { background: var(--edge); color: #fff; }
+.wact svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wsure { margin-top: 16px; max-width: 560px; }
+.wsure p { color: #ddd3ee; margin-bottom: 12px; }
+.wsure .cta { margin: 0 10px 8px 0; }
+.wsure .err:empty { display: none; }
+.wef { display: grid; gap: 20px; margin-top: 14px; }
+.wef [data-wtitle] { color: var(--pale); font-weight: 600; }
+.wef .hint { color: var(--haze); font-size: 15px; margin-top: 6px; }
+.wef input[type="date"] { background: var(--deep); color: var(--pale); border: 1px solid #58337f; font: inherit; padding: 11px 14px; border-radius: 0; width: 100%; min-height: 50px; color-scheme: dark; }
+.wef input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: 0.85; }
+.wsave { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.wsave .err:not(:empty) { margin-top: 0; }
+@media (max-width: 767px) {
+  .wef .pairf { grid-template-columns: minmax(0, 1fr); }
+  .wact { padding: 8px 14px 8px 12px; }
 }
 
 /* the page for an address that is not on the site (404.html): hidden while it looks for a guild of that name (21 December 2026) */

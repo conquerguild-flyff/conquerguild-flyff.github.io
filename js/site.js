@@ -14,6 +14,11 @@ STORE.ready.then(function () {
   gsap.ticker.lagSmoothing(0);
   if (document.readyState === 'complete') ScrollTrigger.refresh(); else window.addEventListener('load', () => ScrollTrigger.refresh());
   if (window.scrollY > 50) nav.classList.add('solid');
+  // a place further down the page: the moving headline (below) sits above the menu, so every page's "scroll to it" stops that much lower.
+  // Not for a place with its own scroll-margin (the leader page's sections): Lenis adds that margin itself, and it already counts the headline.
+  const tkH = () => parseFloat(getComputedStyle(document.body).getPropertyValue('--tk')) || 0, scrollTo = lenis.scrollTo.bind(lenis);
+  const margined = (t) => { try { const el = typeof t === 'string' ? document.querySelector(t) : t; return el instanceof Element && parseFloat(getComputedStyle(el).scrollMarginTop) > 0; } catch { return false; } };
+  lenis.scrollTo = (t, o) => scrollTo(t, o && typeof o.offset === 'number' && o.offset < 0 && !margined(t) ? { ...o, offset: o.offset - tkH() } : o);
 
   /* phone menu */
   const burger = $('.burger'), sheet = $('.sheet');
@@ -21,6 +26,36 @@ STORE.ready.then(function () {
   burger.addEventListener('click', () => menu(!sheet.classList.contains('on')));
   window.addEventListener('keydown', (e) => e.key === 'Escape' && sheet.classList.contains('on') && menu(false));
   matchMedia('(min-width: 1000px)').addEventListener('change', (e) => { if (e.matches && sheet.classList.contains('on')) menu(false); });
+
+  /* the moving headline above the menu (21 December 2026, Alfred: "a moving head line like in snl when someone register their guild it will
+     appear there but keep a duration of 1 day only after that remove it and change it to default", "make it slower"). A guild shows from
+     when it is approved (before that nobody else sees it) until a day after it registered; the rest of the time the welcome that
+     tools/build.js wrote. Two equal halves, each at least as wide as the bar, make the loop seamless; the speed stays the same however
+     long the words are. Not on a guild's own page (no .tk there). */
+  const tk = $('.tk');
+  if (tk) {
+    const DAY = 864e5, SPEED = 24; // pixels a second (the SNL shop's headline runs at 40)
+    const tag = $('.tk-tag', tk), say = $('.tk-say', tk), run = $('.tk-run', tk), track = $('.tk-track', tk), hello = say.innerHTML;
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    let key = '';
+    const fill = () => {
+      const now = Date.now(), fresh = GUILD.list().filter((g) => g.at && now - g.at < DAY).sort((a, b) => b.at - a.at);
+      const lines = fresh.length ? fresh.map((g) => `<b class="tk-g">${esc(g.name)}</b> just registered on our site. <a href="${esc(GUILD.url(g))}">Visit their page</a>`) : [hello];
+      const one = lines.map((l) => `<span class="tk-i">${l.replace(/<a /g, '<a tabindex="-1" ')}</span>`).join(''), k = one + '|' + run.clientWidth;
+      if (k === key) return; key = k;
+      tag.textContent = fresh.length > 1 ? 'New guilds' : fresh.length ? 'New guild' : 'News';
+      say.innerHTML = lines.join(' / ');
+      track.innerHTML = `<span class="tk-h">${one}</span>`;
+      const w = track.firstChild.offsetWidth || 1, n = Math.max(1, Math.ceil(run.clientWidth / w)), half = `<span class="tk-h">${one.repeat(n)}</span>`;
+      track.innerHTML = half + half;
+      track.style.animationDuration = ((w * n) / SPEED).toFixed(2) + 's';
+    };
+    fill();
+    document.addEventListener('store', fill);                       // new data: a guild was approved
+    setInterval(fill, 60e3);                                         // a guild's day is over
+    let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(fill, 250); });
+    if (document.fonts) document.fonts.ready.then(() => { key = ''; fill(); }); // the guild's own letters are wider than the stand-in ones
+  }
 
   /* page change: the two halves slide apart on arrival and slam shut when you leave */
   const gate = $('.gate'), [g1, g2] = $$('.gate i');

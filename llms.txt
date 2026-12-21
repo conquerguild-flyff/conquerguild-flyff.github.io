@@ -6,7 +6,7 @@ All times on the site are Philippine time (UTC+8). The site is fan-made and is n
 
 ## Join the guild
 
-- [Apply](https://conquerguild-flyff.github.io/apply): Players sign in with their Discord account and fill in one form: character name, level, class, when they play and what they want to do. The guild leader or an officer answers on Discord. Accepted players get a card on the members page and can add their own picture.
+- [Apply](https://conquerguild-flyff.github.io/apply): Players sign in with their Discord account and fill in one form: character name, level, class, when they play and what they want to do. The guild leader or an officer answers on Discord. Accepted players get a Madrigal hero on the members page and can add their own picture.
 - [Members](https://conquerguild-flyff.github.io/members): Everyone in CONQUER with class, level and rank (guild leader, officer or member).
 
 ## Guild wars

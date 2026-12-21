@@ -97,11 +97,12 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   // notes marked read on this device: id -> { at: the note's time, done: when the server had it (Infinity until then). An answer that
   // left before that was made without it, and would bring the bell's number back (20 December 2026)
   const readNow = new Map();
-  // likes pressed on this device: post id -> { on, done } (done: when the server had it, Infinity until then). An answer that left before
-  // that was made without it, and would take the like back for a moment (20 December 2026)
+  // likes pressed on this device: post or photo id -> { on, done } (done: when the server had it, Infinity until then). An answer that
+  // left before that was made without it, and would take the like back for a moment (20 December 2026; photos 21 December 2026)
   const likeNow = new Map();
   const liked = (t0) => (p) => { const k = likeNow.get(p.id); return k && t0 < k.done && !!p.liked !== k.on ? { ...p, liked: k.on, likes: Math.max(0, (p.likes || 0) + (k.on ? 1 : -1)) } : p; };
-  const withLikes = (v, t0) => (!likeNow.size ? v : { ...v, news: (v.news || []).map(liked(t0)), guilds: (v.guilds || []).map((g) => (g.posts && g.posts.length ? { ...g, posts: g.posts.map(liked(t0)) } : g)) });
+  const withLikes = (v, t0) => (!likeNow.size ? v : { ...v, news: (v.news || []).map(liked(t0)), gallery: (v.gallery || []).map(liked(t0)),
+    guilds: (v.guilds || []).map((g) => ((g.posts && g.posts.length) || (g.photos && g.photos.length) ? { ...g, ...(g.posts ? { posts: g.posts.map(liked(t0)) } : {}), ...(g.photos ? { photos: g.photos.map(liked(t0)) } : {}) } : g)) });
   const ping = () => document.dispatchEvent(new Event('store'));
   const uidNow = () => (ses ? ses.uid : '');
   // the person on this device changed and the site did not answer: nothing of the last person stays on the screen or in the copy
@@ -152,7 +153,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   synced.then(loop, loop);
 
   // sends a change, then looks again, so the page shows what the server really has
-  const change = async (fn, args) => { const r = await rpc(fn, args); if (r.bad) return r.bad; if (r.v) { load(); return String(r.v); } await load(); return ''; };
+  const change = async (fn, args) => { const r = await rpc(fn, args); if (r.bad) return r.bad; if (r.v) { load(); return String(r.v).replace('change their card.', 'change their Madrigal hero.'); } await load(); return ''; }; // (one sentence of the database's own words says card: we say Madrigal hero, 21 December 2026)
   const STORE = {
     ready, synced: () => synced, fresh: () => fresh, load, justIn, PICS,
     watch: (on) => { fast = !!on; if (fast) look(); loop(); },
@@ -192,7 +193,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   const ME = {
     id: () => snap.me, boss: () => snap.me === 'conquer', lead: () => !!snap.lead, guild: myGuild, // lead: our guild leader, who alone hands out the officer role
     can: () => { const g = myGuild(); return !!g && g.status === 'approved'; }, // may ask for wars
-    talks: () => !!snap.chatas || ME.can(),                                     // may write in the chat: our staff, our accepted members, leaders of approved guilds
+    talks: () => !!snap.chatas || ME.can(),                                     // may write in the FFA Chat: anyone signed in with a Discord username
     shares: () => snap.me === 'conquer' || (ME.player() || {}).status === 'accepted', // may add photos to the Gallery page
     player: () => snap.players.find((p) => p.mine) || null,                     // their own application or member card
     card: () => snap.card || null,                                              // the same in another guild on this site: { team, status, ... } (one player, one guild)
@@ -300,7 +301,9 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     waiting: (gid) => pick('waiting').filter((w) => w.b === gid), // they have to answer these
     sent: (gid) => pick('waiting').filter((w) => w.a === gid),
     ask: (d) => change('war_ask', { p_to: d.to, p_at: d.at, p_note: d.note || '', p_mins: d.mins || 60, p_regroup: d.regroup || 0, p_place: d.place || '', p_spawn: d.spawn || '', p_rules: d.rules || [] }),
-    answer: (wid, status) => change('war_answer', { p_wid: wid, p_status: status }),
+    answer: (wid, status) => change('war_answer', { p_wid: wid, p_status: status }), // our staff's Delete war is 'declined'
+    // Edit war (21 December 2026): our leader and officers change an announced war's day and hour, length, regroup, place, respawns and rules
+    edit: (wid, d) => change('war_edit', { p_wid: wid, p_at: d.at, p_mins: d.mins, p_regroup: d.regroup, p_place: d.place, p_spawn: d.spawn, p_rules: d.rules }),
     players: (w, gid) => (w.players && w.players[gid]) || [],
     join: (wid, gid, names, hugot) => change('war_join', { p_wid: wid, p_gid: gid, p_names: names.map((x) => String(x).trim()).filter(Boolean), p_hugot: !!hugot }),
     leave: (wid, gid, name) => change('war_leave', { p_wid: wid, p_gid: gid, p_name: name }),
@@ -312,8 +315,22 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   const pathOf = (url) => url.slice(PICS.length).split('?')[0];
   const gname = () => 'g-' + [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
   const gfull = (r) => (r.bad === OFF || r.bad === SIGN || r.bad === ASBAD ? r.bad : 'That photo could not be saved. If you have shared a lot of photos already, ask an officer to remove an old one first.');
+  // Like: on, or the like taken back. Shown at once, then told to the server (fn: news_like for a post, gallery_like for a photo, 21
+  // December 2026). Answers '' or a sentence
+  const likeIt = (fn) => async (id, on) => {
+    if (AS) return ASBAD;
+    const k = { on: !!on, done: Infinity }; likeNow.set(id, k); snap = withLikes(snap, -Infinity); ping();
+    const r = await rpc(fn, { p_id: id, p_on: k.on }), bad = r.bad || (r.v ? String(r.v) : '');
+    if (likeNow.get(id) === k) {
+      if (!bad) k.done = Date.now();
+      else { likeNow.set(id, { on: !k.on, done: Infinity }); snap = withLikes(snap, -Infinity); likeNow.delete(id); ping(); }   // not sent (no connection): back as it was, also when the look below fails too
+    }
+    load(); return bad;
+  };
   const GALLERY = {
     list: () => snap.gallery.map(urls),
+    // Like a photo (21 December 2026, Alfred: "allow people to like the photos in gallery"): as Like on a post
+    like: likeIt('gallery_like'),
     // big and small: the photo and a small copy for the wall, both already made small enough to keep. title: what it shows (48
     // characters at most, 20 December 2026). team: another guild's id for its Photos tab (none: our Gallery page). Answers '' or a sentence
     add: async (big, small, w, h, title, team) => {
@@ -365,16 +382,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     // Pin post (on) or Unpin post. One pinned post a guild: the server unpins the one before. Answers '' or a sentence
     pin: (id, on) => change('news_pin', { p_id: id, p_on: !!on }),
     // Like (20 December 2026): on, or the like taken back. Shown at once, then told to the server. Answers '' or a sentence
-    like: async (id, on) => {
-      if (AS) return ASBAD;
-      const k = { on: !!on, done: Infinity }; likeNow.set(id, k); snap = withLikes(snap, -Infinity); ping();
-      const r = await rpc('news_like', { p_id: id, p_on: k.on }), bad = r.bad || (r.v ? String(r.v) : '');
-      if (likeNow.get(id) === k) {
-        if (!bad) k.done = Date.now();
-        else { likeNow.set(id, { on: !k.on, done: Infinity }); snap = withLikes(snap, -Infinity); likeNow.delete(id); ping(); }   // not sent (no connection): back as it was, also when the look below fails too
-      }
-      load(); return bad;
-    },
+    like: likeIt('news_like'),
     // comments under a post: write one, correct your own, delete your own (its guild's leader and officers delete any). '' or a sentence
     comment: (id, text) => change('news_comment', { p_id: id, p_text: text }),
     fixComment: (cid, text) => change('comment_edit', { p_cid: cid, p_text: text }),
