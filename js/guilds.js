@@ -73,7 +73,7 @@ window.UI = (() => {
   const holdFocus = (root, write) => {
     const a = document.activeElement, k = a && a !== root && root.contains(a) ? keyOf(a) : null;
     let at = null; if (k) try { if (typeof a.selectionStart === 'number') at = [a.selectionStart, a.selectionEnd]; } catch { /* not a text field */ }
-    write();
+    keepVids(root, write);   // (a video that plays goes on playing)
     if (!k || document.activeElement === a) return;
     const b = root.querySelector(k); if (!b) return;
     b.focus({ preventScroll: true }); if (at) try { b.setSelectionRange(at[0], at[1]); } catch { /* not a text field */ }
@@ -154,8 +154,9 @@ window.UI = (() => {
     el._cut = window.cutTitle($('.slice', el), { zone: el, delay: 0.45 });   // (drawn while the pop-up is open: the cut plays at once; else when it opens)
   };
   // the post in a welcome pop-up: the pinned one, else the newest (NEWS.list puts the pinned one first), with its own picture if it has one
-  const popPost = (team) => { const p = NEWS.list(team)[0]; if (!p) return ''; const t = String(p.text || '');
-    return `<div class="ask${p.bigUrl ? ' wpic' : ''}">${p.bigUrl ? `<div class="ph">${postPic(p, '', false)}</div>` : ''}<div class="tx"><div class="mt"><span class="lab">${p.pinned ? `${ICON.pin}Pinned announcement` : 'Latest announcement'}</span>${postWhen(p.at, p.by)}</div><h3 class="tall">${esc(p.title)}</h3><p>${esc(t.length > 180 ? t.slice(0, 177).trimEnd() + '...' : t)}</p><a class="cta bone" href="${team === 'conquer' ? 'events' : `guild?g=${team}&amp;tab=news`}#p-${esc(p.id)}">Read the post</a></div></div>`; };
+  // (a post with a YouTube link and no picture of its own: its video in the picture's place, and it plays right there)
+  const popPost = (team) => { const p = NEWS.list(team)[0]; if (!p) return ''; const t = String(p.text || ''), v = p.bigUrl ? null : videoOf(t);
+    return `<div class="ask${p.bigUrl || v ? ' wpic' : ''}">${p.bigUrl ? `<div class="ph">${postPic(p, '', false)}</div>` : v ? `<div class="ph vph">${vbox(v, p.id, p.title)}</div>` : ''}<div class="tx"><div class="mt"><span class="lab">${p.pinned ? `${ICON.pin}Pinned announcement` : 'Latest announcement'}</span>${postWhen(p.at, p.by)}</div><h3 class="tall">${esc(p.title)}</h3><p>${linked(short(t, 180))}</p><a class="cta bone" href="${team === 'conquer' ? 'events' : `guild?g=${team}&amp;tab=news`}#p-${esc(p.id)}">Read the post</a></div></div>`; };
   const bulletin = (v) => {
     popOpen(v); const box = $('.pop', v), hi = $('.hi', v); box.tabIndex = -1; box.focus({ preventScroll: true }); box.scrollTop = 0;
     if (hi) {   // the welcome: the picture settles, the logo lands, the words rise, the blade cuts the name, the numbers count up
@@ -330,6 +331,91 @@ window.UI = (() => {
     return `<img class="blur" src="${esc(p.smallUrl)}" alt="" aria-hidden="true" loading="lazy"><img loading="lazy" sizes="${sizes(big)}" src="${esc(p.smallUrl)}" srcset="${esc(p.smallUrl)} ${sw}w, ${esc(p.bigUrl)} ${w}w" width="${w}" height="${h}" alt="${esc(p.title)}">`;
   };
   const postWhen = (at, by) => `<time datetime="${new Date(at).toISOString()}">${WAR.date(at, { month: 'long', day: 'numeric', year: 'numeric' })}${by ? `, by ${esc(by)}` : ''}</time>`;
+  // Videos and links in posts (Alfred, 2026-12-21: "they can post utube link but the preview and thumbnail doesnt show"). A YouTube link in
+  // a post's text shows the video: its own picture, its title and channel (YouTube gives both, no key) and a play button; pressed, it plays
+  // right there, in YouTube's player without cookies, loaded only then. A post without a picture of its own shows it where the picture goes,
+  // a post with one under its text; the first YouTube link of a post only. Every link in a post can be pressed (it opens in a new tab)
+  const URLS = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+  const CLOSE = { ')': '(', ']': '[', '}': '{' };
+  // the end of a sentence is not part of the address: "see https://x.com/a." or "(https://x.com/a)"
+  const tidyUrl = (u) => { while (u.length > 4) { const c = u[u.length - 1]; if ('.,!?;:*'.includes(c) || (CLOSE[c] && u.split(c).length > u.split(CLOSE[c]).length)) u = u.slice(0, -1); else break; } return u; };
+  const linkText = (u) => { const s = [...u.replace(/^https?:\/\//i, '').replace(/^www\./i, '')]; return s.length > 48 ? s.slice(0, 45).join('') + '...' : s.join(''); };
+  const linked = (t) => { t = String(t || ''); let h = '', i = 0;
+    for (const m of t.matchAll(URLS)) { const u = tidyUrl(m[0]); h += esc(t.slice(i, m.index)) + `<a class="plink" href="${esc(/^www\./i.test(u) ? 'https://' + u : u)}" target="_blank" rel="noopener noreferrer nofollow ugc">${esc(linkText(u))}</a>`; i = m.index + u.length; }
+    return h + esc(t.slice(i)); };
+  // a text cut for a preview, never in the middle of an address
+  const short = (t, n) => { if (t.length <= n) return t; let c = n - 3;
+    for (const m of t.matchAll(URLS)) { const e = m.index + tidyUrl(m[0]).length; if (m.index < c && e > c) { c = m.index > 20 ? m.index : e; break; } }
+    return t.slice(0, c).trimEnd() + '...'; };
+  // a YouTube address: youtube.com/watch?v=, youtu.be/, /shorts/, /live/, /embed/ (m. and music. too), and where it starts (t=90, t=1m30s)
+  const secs = (t) => { const m = String(t || '').match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
+  const ytOf = (u) => {
+    let x; try { x = new URL(/^www\./i.test(u) ? 'https://' + u : u); } catch { return null; }
+    const host = x.hostname.toLowerCase().replace(/^(www|m|music)\./, ''), p = x.pathname;
+    const id = host === 'youtu.be' ? p.split('/')[1] : host === 'youtube.com' || host === 'youtube-nocookie.com' ? (p === '/watch' ? x.searchParams.get('v') : (p.match(/^\/(?:shorts|live|embed|v)\/([^/]+)/) || [])[1]) : '';
+    return /^[\w-]{11}$/.test(id || '') ? { id, at: secs(x.searchParams.get('t') || x.searchParams.get('start')) } : null;
+  };
+  const videoOf = (t) => { for (const m of String(t || '').matchAll(URLS)) { const v = ytOf(tidyUrl(m[0])); if (v) return v; } return null; };
+  // its title and channel, asked of YouTube once a visit (kept for the visit): '' while asked, null when YouTube did not say
+  const YTP = 'https://www.youtube-nocookie.com';
+  const VINFO = new Map(); try { Object.entries(JSON.parse(sessionStorage.getItem('conquer-yt') || '{}')).forEach(([k, v]) => VINFO.set(k, v)); } catch { /* none yet */ }
+  const vcap = (i) => `<span class="vcap">${i ? `<small>YouTube${i.a ? ` &middot; ${esc(i.a)}` : ''}</small><b>${esc(i.t)}</b>` : ''}</span>`;
+  const vlabel = (i, title) => `Play the video${i || title ? `: ${esc(i ? i.t : title)}` : ''}`;
+  const vinfo = (id) => {
+    if (VINFO.has(id)) return VINFO.get(id);
+    VINFO.set(id, '');
+    fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => {
+      const i = j && j.title ? { t: String(j.title).slice(0, 200), a: String(j.author_name || '').slice(0, 100) } : null; VINFO.set(id, i);
+      if (i) try { sessionStorage.setItem('conquer-yt', JSON.stringify(Object.fromEntries([...VINFO].filter(([, v]) => v).slice(-60)))); } catch { /* full: asked again next visit */ }
+      $$(`.vid[data-yt="${id}"]:not(.on) .vplay`).forEach((b) => { b.setAttribute('aria-label', vlabel(i, b.closest('.vid').dataset.vt)); $('.vcap', b).outerHTML = vcap(i); });
+    });
+    return '';
+  };
+  const vthumb = (id, title) => { const i = vinfo(id); return `<button class="vplay" type="button" aria-label="${vlabel(i, title)}"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" width="480" height="360" loading="lazy"><span class="vgo" aria-hidden="true">${ICON.play}</span>${vcap(i)}</button>`; };
+  // the video of post pid (below: under the text, the post has a picture of its own)
+  const vbox = (v, pid, title, below) => `<div class="vid${below ? ' vbelow' : ''}" data-yt="${v.id}" data-vk="${esc(pid)}" data-vt="${esc(title)}"${v.at ? ` data-ys="${v.at}"` : ''}>${vthumb(v.id, title)}</div>`;
+  // Play: YouTube's player takes the place of the picture (at, go: where to start and whether it plays at once, for a player started again)
+  const vplay = (box, at, go = true) => {
+    const id = box.dataset.yt, s = Math.floor((at != null ? at : +box.dataset.ys) || 0), i = VINFO.get(id), f = document.createElement('iframe');
+    f.src = `${YTP}/embed/${id}?${go ? 'autoplay=1&' : ''}rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${s ? `&start=${s}` : ''}`;
+    f.title = i ? i.t : box.dataset.vt || 'YouTube video'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen; web-share'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+    // the player says how far it is (so a player that has to be started again goes on from there)
+    const hey = () => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YTP); } catch { /* gone */ } };
+    f.addEventListener('load', () => { hey(); setTimeout(hey, 1000); setTimeout(hey, 3000); });
+    box._t = s; box._s = go ? 1 : 2; box.classList.add('on'); box.replaceChildren(f); return f;
+  };
+  // Stop: back to the picture (a pop-up that closes stops its video)
+  const stopVids = (root) => $$('.vid.on', root).forEach((box) => { box.classList.remove('on'); box.innerHTML = vthumb(box.dataset.yt, box.dataset.vt); });
+  addEventListener('message', (e) => {
+    if (e.origin !== YTP || typeof e.data !== 'string') return; let d; try { d = JSON.parse(e.data); } catch { return; }
+    const f = $$('.vid.on iframe').find((x) => x.contentWindow === e.source); if (!f || !d || !d.info) return;
+    const box = f.parentElement; if (typeof d.info.currentTime === 'number') box._t = d.info.currentTime; if (typeof d.info.playerState === 'number') box._s = d.info.playerState;
+  });
+  document.addEventListener('click', (e) => { const b = e.target.closest('.vid:not(.on) .vplay'); if (!b) return; e.preventDefault(); vplay(b.parentElement).focus({ preventScroll: true }); });
+  // a video's picture YouTube does not have (a removed video): a dark box with the play button
+  document.addEventListener('load', (e) => { const i = e.target; if (i.tagName === 'IMG' && i.naturalWidth <= 120 && i.closest('.vplay')) i.closest('.vid').classList.add('nopic'); }, true);
+  document.addEventListener('error', (e) => { const i = e.target; if (i.tagName === 'IMG' && i.closest('.vplay')) i.closest('.vid').classList.add('nopic'); }, true);
+  // A video that plays goes on playing when its part of the page is drawn anew (somebody posts, likes, edits): the player is moved to the
+  // new drawing of its post (a browser that can move it keeps it running; another starts it again where it was). Its post is gone: it stops
+  const MOVE = 'moveBefore' in Element.prototype; let park = null;
+  const vkey = (el) => el.dataset.vk + ' ' + el.dataset.yt;
+  const keepVids = (root, write) => {
+    const on = $$('.vid.on', root); if (!on.length) { write(); return; }
+    if (MOVE && !park) { park = document.createElement('div'); park.hidden = true; document.body.append(park); }
+    const was = on.map((el) => { const k = { el, key: vkey(el), t: el._t || 0, go: el._s !== 2, spot: null };
+      if (MOVE) { const s = document.createComment(''); el.before(s); try { park.moveBefore(el, null); k.spot = s; } catch { s.remove(); } }
+      return k; });
+    write();
+    was.forEach((k) => {
+      try {
+        if (k.spot && k.spot.isConnected) { k.spot.parentNode.moveBefore(k.el, k.spot); k.spot.remove(); return; }   // that part was not drawn anew
+        if (!k.spot && k.el.isConnected) return;
+        const to = $$('.vid:not(.on)', root).find((x) => vkey(x) === k.key);
+        if (k.spot) { if (to) { k.el.className = to.className; k.el.classList.add('on'); to.parentNode.moveBefore(k.el, to); to.remove(); } else k.el.remove(); return; }
+        if (to) vplay(to, k.t, k.go);
+      } catch { k.el.remove(); }
+    });
+  };
   // The newest posts of a guild on its front page, under the strip (Alfred, 2026-12-20: "just the most recent one ... below this part
   // ... Most Recent Post/Announcement"; later "at least 3 post should be posted in front page so 1 pinned and 2 recent post"): the
   // pinned post (else the newest) big, the next two under it, each with a link to it on News and events. Nothing when there is no post.
@@ -337,7 +423,8 @@ window.UI = (() => {
     const l = NEWS.list(team).slice(0, 3); if (!l.length) return '';   // the pinned one first (NEWS.list). Text only when it has no picture of its own
     const to = (p) => `${team === 'conquer' ? 'events' : `guild?g=${team}&amp;tab=news`}#p-${esc(p.id)}`;
     const head = l.length === 1 ? [l[0].pinned ? 'Pinned' : 'Most recent', 'post/<wbr>announcement'] : [l[0].pinned ? 'Pinned and recent' : 'Most recent', 'posts/<wbr>announcements'];   // <wbr>: a phone may break the long word after the slash
-    const card = (p, big) => `<article class="post${p.bigUrl ? '' : ' words'}">${p.bigUrl ? `<div class="ph own" data-cut>${postPic(p, '', big)}</div>` : ''}<div class="txt">${p.pinned ? pinTag() : ''}${postWhen(p.at, p.by)}<h3 class="tall">${esc(p.title)}</h3><p>${esc(p.text)}</p><a class="textlink" href="${to(p)}">${big ? 'All news and events' : 'Read the post'}</a></div></article>`;
+    const card = (p, big) => { const v = videoOf(p.text);   // a YouTube link: the video where the picture goes, or under the text when the post has a picture
+      return `<article class="post${p.bigUrl || v ? '' : ' words'}">${p.bigUrl ? `<div class="ph own" data-cut>${postPic(p, '', big)}</div>` : v ? `<div class="ph vph" data-cut>${vbox(v, p.id, p.title)}</div>` : ''}<div class="txt">${p.pinned ? pinTag() : ''}${postWhen(p.at, p.by)}<h3 class="tall">${esc(p.title)}</h3><p>${linked(p.text)}</p>${v && p.bigUrl ? vbox(v, p.id, p.title, true) : ''}<a class="textlink" href="${to(p)}">${big ? 'All news and events' : 'Read the post'}</a></div></article>`; };
     return `<section class="recent"><h2 class="tall">${head.map((t) => `<span class="mask"><span>${t}</span></span>`).join(' ')}</h2>${card(l[0], true)}${l.length > 1 ? `<div class="recent2">${l.slice(1).map((p) => card(p, false)).join('')}</div>` : ''}</section>`;
   };
   const pinTag = () => `<span class="pinned">${ICON.pin}Pinned</span>`;
@@ -351,6 +438,7 @@ window.UI = (() => {
     pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>',
     like: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>',
     talk: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.2v15.6L19.5 12Z"/></svg>',
   };
   // a person at the top of a pop-up: their Discord picture or their first letter, their name, and a line under it (sub is HTML)
   const av = (name, img) => (img ? `<img class="av" src="${esc(img)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" aria-hidden="true">${esc(([...String(name || '?')][0] || '?').toUpperCase())}</span>`);
@@ -411,10 +499,12 @@ window.UI = (() => {
     // Pin post (20 December 2026: "pin and unpin button should also appear here"): the pinned post comes first here and on the front page
     const dots = (id, pinned) => `<div class="pmore"><button class="dots" type="button" id="pm-${id}" data-dots aria-haspopup="true" aria-expanded="false" aria-controls="pmenu-${id}" aria-label="Post options">${ICON.dots}</button>`
       + `<div class="menu" id="pmenu-${id}" role="menu" aria-label="Post options" hidden><button type="button" role="menuitem" id="pp-${id}" data-pin>${ICON.pin}${pinned ? 'Unpin post' : 'Pin post'}</button><button type="button" role="menuitem" id="pe-${id}" data-edit>${ICON.pen}Edit post</button><button type="button" role="menuitem" id="pd-${id}" data-del>${ICON.bin}Delete post</button></div></div>`;
-    const art = (it, big, can) => `<article class="post${it.p || !it.id ? '' : ' words'}"${it.id ? ` id="p-${esc(it.id)}"` : ''}>${it.p || !it.id ? `<div class="ph${it.p ? ' own' : ''}" data-cut${big ? '' : '="0.1"'}>${postPic(it.p, it.k, big)}</div>` : ''}`
+    // a YouTube link in a post (21 December 2026): the video where the picture goes, or under the text when the post has a picture of its own
+    const art = (it, big, can) => { const v = it.id ? videoOf(it.x) : null;
+      return `<article class="post${it.p || !it.id || v ? '' : ' words'}"${it.id ? ` id="p-${esc(it.id)}"` : ''}>${it.p || !it.id ? `<div class="ph${it.p ? ' own' : ''}" data-cut${big ? '' : '="0.1"'}>${postPic(it.p, it.k, big)}</div>` : v ? `<div class="ph vph" data-cut${big ? '' : '="0.1"'}>${vbox(v, it.id, it.t)}</div>` : ''}`
       + (it.at ? `<div class="phead">${it.pin ? pinTag() : ''}${postWhen(it.at, it.by)}${it.ed ? '<span class="edt">Edited</span>' : ''}${it.id && can ? dots(esc(it.id), it.pin) : ''}</div>` : '')
-      + `<h3 class="tall">${esc(it.t)}</h3><p>${esc(it.x)}</p>${it.a ? `<a class="textlink" href="${it.a[0]}">${esc(it.a[1])}</a>` : ''}`
-      + (it.id ? '<div class="pfoot"></div>' : '') + '</article>';
+      + `<h3 class="tall">${esc(it.t)}</h3><p>${it.id ? linked(it.x) : esc(it.x)}</p>${v && it.p ? vbox(v, it.id, it.t, true) : ''}${it.a ? `<a class="textlink" href="${it.a[0]}">${esc(it.a[1])}</a>` : ''}`
+      + (it.id ? '<div class="pfoot"></div>' : '') + '</article>'; };
     // Under a post (Alfred, 2026-12-20: "comment section like button and share just like facebook"): how many liked it and how many
     // comments, then Like, Comment and Share, then the comments (the last three, all of them once asked) and the box to write one.
     // Members of the guilds on this site like and comment, under their guild tag ([CONQ]derf); everyone reads them. A comment's writer
@@ -634,7 +724,7 @@ window.UI = (() => {
     bar.addEventListener('click', (e) => { const b = e.target.closest('[data-compose]'); if (b) compose(b.dataset.compose === 'pic'); });
     draw(); return draw;
   };
-  return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, holdFocus, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, hello, popPost, wall, news, newsForm, recent, ago };
+  return { COLORS, SCENES, tint, crest, name, fit, page, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, holdFocus, keepVids, stopVids, videoOf, linked, short, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, hello, popPost, wall, news, newsForm, recent, ago };
 })();
 
 STORE.ready.then(function () {

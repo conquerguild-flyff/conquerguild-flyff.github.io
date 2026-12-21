@@ -907,3 +907,40 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
 @media (max-width: 350px) {
   .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }   /* the right column ran past the edge */
 }
+
+/* Videos and links in posts (21 December 2026): a YouTube link shows the video's picture, its title and channel and a play button
+   (in the guild's slanted button shape); pressed, YouTube's player plays it right there. Where the picture goes when the post has no
+   picture of its own (.ph.vph), else under the text (.vbelow). Every link in a post can be pressed (.plink) */
+.vid { position: relative; overflow: hidden; background: #000; container-type: inline-size; }
+.ph > .vid { position: absolute; inset: 0; }
+.vid.vbelow { aspect-ratio: 16 / 9; margin-top: 18px; }
+.post .ph.vph, .ask .ph.vph { background: #000; }
+.post .ph.vph::after { display: none; }
+.vid .vplay { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: #000; color: #fff; text-align: left; cursor: pointer; }
+.vid .vplay img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.9s var(--ease); }
+.vid .vplay::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(7, 4, 12, 0.92), rgba(7, 4, 12, 0.25) 46%, rgba(7, 4, 12, 0) 70%); pointer-events: none; }
+.vid .vplay:hover img { transform: scale(1.04); }
+.vid .vplay:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--orchid), inset 0 0 0 6px var(--ink); }
+.vid .vgo { position: absolute; left: 50%; top: 50%; z-index: 2; width: 92px; height: 62px; display: grid; place-items: center; background: var(--violet); clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%); transform: translate(-50%, -50%); transition: background 0.25s, transform 0.45s var(--ease); }
+.vid .vgo svg { width: 28px; height: 28px; margin-left: 4px; fill: #fff; stroke: none; transition: fill 0.25s; }
+.vid .vplay:hover .vgo, .vid .vplay:focus-visible .vgo { background: var(--orchid); transform: translate(-50%, -50%) scale(1.08); }
+.vid .vplay:hover .vgo svg, .vid .vplay:focus-visible .vgo svg { fill: var(--ink); }
+.vid .vcap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; gap: 4px; padding: 16px 20px 18px; }
+.vid .vcap:empty { display: none; }
+.vid .vcap small { color: var(--orchid); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vid .vcap b { color: #fff; font-size: 18px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.vid iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.vid.nopic .vplay img { display: none; }
+.vid.nopic .vplay { background: radial-gradient(circle at 50% 45%, #2c0f5e, #0a0414 72%); }
+@container (max-width: 420px) {
+  .vid .vgo { width: 70px; height: 48px; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+  .vid .vgo svg { width: 22px; height: 22px; margin-left: 3px; }
+  .vid .vcap { padding: 10px 14px 12px; gap: 2px; }
+  .vid .vcap small { font-size: 12px; }
+  .vid .vcap b { font-size: 15px; -webkit-line-clamp: 1; line-clamp: 1; }
+}
+@container (max-width: 260px) {
+  .vid .vcap { display: none; }
+}
+.plink { color: var(--pale); text-decoration: underline; text-decoration-color: var(--violet); text-decoration-thickness: 2px; text-underline-offset: 3px; overflow-wrap: anywhere; transition: color 0.2s, text-decoration-color 0.2s; }
+.plink:hover { color: #fff; text-decoration-color: var(--orchid); }

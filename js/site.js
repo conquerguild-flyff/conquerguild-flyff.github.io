@@ -131,7 +131,7 @@ STORE.ready.then(function () {
   /* pop-outs: Escape, backdrop and the X all close; focus goes back to what opened it */
   let opener = null;
   window.popOpen = (v) => { opener = document.activeElement; v.classList.add('on'); lenis.stop(); const f = $('.x', v); f && f.focus({ preventScroll: true }); };
-  window.popClose = (v) => { v.classList.remove('on'); lenis.start(); const b = opener && opener.isConnected ? opener : v.dataset.back && document.querySelector(v.dataset.back); if (b) b.focus({ preventScroll: true }); };
+  window.popClose = (v) => { v.classList.remove('on'); lenis.start(); if (window.UI) UI.stopVids(v); /* (a video in it stops) */ const b = opener && opener.isConnected ? opener : v.dataset.back && document.querySelector(v.dataset.back); if (b) b.focus({ preventScroll: true }); };
   // the dark part closes it only when the press began there too: text selected with the mouse and let go outside the card used to close
   // the pop-up and lose what was typed (20 December 2026). A click made by code, or by the keyboard, has no press and counts as before
   let pressed = null;

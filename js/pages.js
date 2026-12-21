@@ -40,7 +40,7 @@ STORE.ready.then(function () {
     };
     officers(); document.addEventListener('store', officers);
     // our newest post, under the strip ("Most recent post/announcement"); nothing while there is none
-    const rec = $('[data-recent]'), recent = () => { const h = UI.recent('conquer'); if (rec && rec._h !== h) { rec._h = h; rec.innerHTML = h; ScrollTrigger.refresh(); } };
+    const rec = $('[data-recent]'), recent = () => { const h = UI.recent('conquer'); if (rec && rec._h !== h) { rec._h = h; UI.keepVids(rec, () => { rec.innerHTML = h; }); ScrollTrigger.refresh(); } };   // (a video that plays goes on playing)
     recent(); document.addEventListener('store', recent);
     if (!sec.hidden) gsap.from('.crewg > *', { y: 90, opacity: 0, duration: 1, ease: 'expo.out', stagger: 0.07, scrollTrigger: { trigger: crew, start: 'top 85%' } });
 
@@ -49,7 +49,7 @@ STORE.ready.then(function () {
     const show = () => UI.bulletin(news);
     // our pinned post (else our newest), when there is one, in place of the calendar (the same as on every guild's front page)
     const ask = () => $('.more .ask', news), cal = ask() ? ask().outerHTML : ''; let was = cal;
-    const newest = () => { const a = ask(), h = UI.popPost('conquer') || cal; if (a && h !== was) { was = h; a.outerHTML = h; } };
+    const newest = () => { const a = ask(), h = UI.popPost('conquer') || cal; if (a && h !== was) { was = h; UI.keepVids(a.parentElement, () => { a.outerHTML = h; }); } };
     newest(); document.addEventListener('store', newest);
     // the welcome on top of it: for whoever reads it, with our numbers (members, guilds on this site with us, guild wars with a result)
     const hello = () => UI.hello($('[data-hello]', news), { title: 'CONQUER', us: true, logo: '<img src="img/logo-l.webp" alt="" width="625" height="640">', bg: { src: 'img/hero-1800.webp', set: 'img/hero-900.webp 900w, img/hero-1800.webp 1800w' },
