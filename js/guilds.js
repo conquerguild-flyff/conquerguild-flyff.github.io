@@ -4,7 +4,26 @@ window.UI = (() => {
   const esc = WAR.esc, { jobs } = CONQUER;
   const COLORS = { violet: ['#8427f0', '#fff', 'Violet'], crimson: ['#cf1f3f', '#fff', 'Crimson'], ember: ['#f0702a', '#0a0414', 'Ember'], gold: ['#e5ad1b', '#0a0414', 'Gold'], jade: ['#1fae6e', '#0a0414', 'Jade'], teal: ['#1ba7b8', '#0a0414', 'Teal'], blue: ['#2b63ee', '#fff', 'Blue'], pink: ['#f05aa8', '#0a0414', 'Pink'] };
   const SCENES = { siege: ['Charge', 800, 1500], dragon: ['Meteonyker', 700, 1500], tower: ['Phoenix', 600, 1400], darkon: ['Darkon', 700, 1600], ankou: ['Ankou', 600, 1400], lykanos: ['Lykanos', 600, 1024] };
-  const tint = (g) => { const c = COLORS[g.color] || COLORS.violet; return `--gc:${c[0]};--gi:${c[1]}`; };
+  // a guild's colour (Alfred, 22 December 2026: "no option for custom color, you know the rgb custom?"): one of the 8 above, or any colour
+  // its leader picked, saved as a code like #ff2a6d. A picked colour stays readable by itself: one too dark to see on the site's
+  // near-black is shown lighter (same hue), and the writing on it is white or near-black, whichever reads better
+  const HEX = /^#[0-9a-f]{6}$/, NIGHT = '#0a0414', isHex = (k) => HEX.test(k || '');
+  const rgbOf = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const lum = (h) => rgbOf(h).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const toHex = (...v) => '#' + v.map((x) => Math.round(Math.min(255, Math.max(0, x))).toString(16).padStart(2, '0')).join('');
+  const lift = (h) => {   // lighter in small steps, same hue and strength, until it stands out from the near-black at least 3 to 1
+    if (!isHex(h) || ratio(h, NIGHT) >= 3) return h;
+    const [r, g, b] = rgbOf(h), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let l = (mx + mn) / 2;
+    const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0, k = !d ? 0 : mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    const at = (L) => { const C = (1 - Math.abs(2 * L - 1)) * s, X = C * (1 - Math.abs((k % 2) - 1)), m = L - C / 2; return toHex(...[[C, X, 0], [X, C, 0], [0, C, X], [0, X, C], [X, 0, C], [C, 0, X]][Math.floor(k) % 6].map((v) => (v + m) * 255)); };
+    let out = h; while (l < 1 && ratio(out, NIGHT) < 3) { l = Math.min(1, l + 0.01); out = at(l); } return out;
+  };
+  const hue = (k) => { if (Object.hasOwn(COLORS, k || '')) return COLORS[k]; if (!isHex(k)) return COLORS.violet; const c = lift(k); return [c, ratio(c, '#ffffff') >= ratio(c, NIGHT) ? '#fff' : NIGHT, 'Custom']; };
+  // what a leader types in the colour code box: #ff2a6d, ff2a6d, #f26, or three numbers from 0 to 255 (255, 42, 109 or rgb(255 42 109)); '' = not a colour
+  const readHue = (t) => { t = String(t || '').trim().toLowerCase(); let m = t.match(/^#?([0-9a-f]{6})$/); if (m) return '#' + m[1]; m = t.match(/^#?([0-9a-f]{3})$/); if (m) return '#' + [...m[1]].map((x) => x + x).join('');
+    const n = t.replace(/^rgba?\s*\(|\)$/g, '').split(/[\s,]+/).filter(Boolean); return n.length === 3 && n.every((v) => /^\d{1,3}$/.test(v) && +v <= 255) ? toHex(...n.map(Number)) : ''; };
+  const tint = (g) => { const c = hue(g.color); return `--gc:${c[0]};--gi:${c[1]}`; };
   const initials = (t) => { const w = t.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter(Boolean); return ((w.length > 1 ? [...w[0]][0] + [...w[1]][0] : [...(w[0] || t)].slice(0, 2).join('')) || '?').toUpperCase(); };
   const crest = (g) => (g.logo ? `<img class="cr" src="${esc(g.logo)}" alt="${esc(g.name)} logo">` : `<span class="cr sh" style="${tint(g)}" aria-hidden="true"><b class="tall">${esc(initials(g.name || '?'))}</b></span>`);
   const name = (t, tag = 'b') => `<${tag} class="tall" style="--n:${Math.max(7, t.length)}">${esc(t)}</${tag}>`;
@@ -816,11 +835,11 @@ window.UI = (() => {
     bar.addEventListener('click', (e) => { const b = e.target.closest('[data-compose]'); if (b) compose(b.dataset.compose === 'pic'); });
     draw(); return draw;
   };
-  return { ICON, shareUrl, COLORS, SCENES, tint, initials, crest, name, fit, page, gu, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, holdFocus, keepVids, stopVids, videoOf, linked, short, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, hello, popPost, wall, news, newsForm, recent, ago };
+  return { ICON, shareUrl, COLORS, SCENES, hue, isHex, lift, readHue, tint, initials, crest, name, fit, page, gu, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, holdFocus, keepVids, stopVids, videoOf, linked, short, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, hello, popPost, wall, news, newsForm, recent, ago };
 })();
 
 STORE.ready.then(function () {
-  const { ICON, shareUrl, COLORS, SCENES, tint, initials, crest, name, page, gu, lock, scene, shrink, jobList, warCard, brief, esc, toast, busy, keepTyped, holdFocus, todo, mate, warViews, ago } = UI, { jobs } = CONQUER;
+  const { ICON, shareUrl, COLORS, SCENES, hue, isHex, lift, readHue, tint, initials, crest, name, page, gu, lock, scene, shrink, jobList, warCard, brief, esc, toast, busy, keepTyped, holdFocus, todo, mate, warViews, ago } = UI, { jobs } = CONQUER;
   const here = document.body.dataset.page, q = new URLSearchParams(location.search);
   const on = (fn) => document.addEventListener('store', fn);
   const clock = (at) => new Date(at).toLocaleTimeString('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
@@ -1108,7 +1127,21 @@ STORE.ready.then(function () {
     const warPic = (g) => { const l = ['dragon', 'darkon', 'ankou', 'tower', 'lykanos'].filter((k) => k !== (g.banner || 'siege')); return scene(l[nth() % l.length]); }; // the Guild war panel: another picture than the banner
     // what only the guild's own leader sees, in the Edit my page pop-up (Alfred, 20 December 2026: a small button at the top, the rest in a pop-up):
     // the page details, Officers and Own look (or what the full page would add)
-    const mine = (g) => `<section class="more1"><h3 class="tall gh">Your page</h3><form class="f" data-form="edit" novalidate><div class="pairf">${field('e1', 'Guild leader', g.leader, 64)}${field('e2', 'Discord', g.discord, 40, 'readonly', 'From your Discord sign-in.')}</div><div><label class="q" for="e3">About the guild</label><textarea id="e3" rows="3" maxlength="240">${esc(g.about)}</textarea></div><div><label class="q" for="e4">New logo</label><input id="e4" type="file" accept="image/*"><span class="err" data-err></span></div><button class="cta" type="submit">Save my page</button></form></section>${g.full === 'yes' ? `<section class="more1"><h3 class="tall gh" id="officers">Officers</h3><p class="lead2">Officers answer the applications to ${esc(g.name)} with you, can take a member off the list, post news and remove posts and photos. The page itself and the guild wars stay with you. Pick up to 5 from your members.</p><div data-efill="officers"></div></section><section class="more1"><h3 class="tall gh">Own look</h3><p class="q">Colour</p><div class="cols8">${Object.entries(COLORS).map(([k, [c, , l]]) => `<button type="button" data-color="${k}" style="background:${c}" class="${k === g.color ? 'on' : ''}" aria-pressed="${k === g.color}" aria-label="${l}"></button>`).join('')}</div><p class="q">Banner</p><div class="scn">${Object.entries(SCENES).map(([k, [l, s]]) => `<button type="button" data-banner="${k}" class="${k === (g.banner || 'siege') ? 'on' : ''}" aria-pressed="${k === (g.banner || 'siege')}" aria-label="${l}"><img src="img/${k}-${s}.webp" alt="" loading="lazy"></button>`).join('')}</div><label class="q" for="e5">Or use your own picture</label><input id="e5" type="file" accept="image/*"><span class="err" data-err2></span></section>` : g.status === 'approved' ? full(g) : ''}`;
+    // Own look, Custom (Alfred, 22 December 2026: "no option for custom color, you know the rgb custom?"): a 9th button opens a colour
+    // wheel, a box for a colour code (#FF2A6D or 255, 42, 109) and a small preview. A colour too dark for the site shows lighter in the
+    // preview first, with a line that says so, and that lighter one is what is saved: what the leader sees is what the page gets
+    const HINT = 'Type a code like #FF2A6D, or three numbers from 0 to 255 like 255, 42, 109.';
+    let hueOpen = false;
+    const custBtn = (g) => { const on = isHex(g.color), c = hue(g.color); return `<button type="button" class="cust${on ? ' on' : ''}" data-cust aria-expanded="${hueOpen}" aria-controls="ehue" aria-label="Custom colour${on ? ', in use' : ''}" style="--hc:${c[0]};--hi:${c[1]}"><span>Custom</span></button>`; };
+    const huePanel = (g) => { const [c, i] = hue(g.color); return `<div class="hue" id="ehue"${hueOpen ? '' : ' hidden'}><div class="huer"><label class="hwheel"><input type="color" id="e6" value="${c}"><span>Colour wheel</span></label><div class="hcode"><label class="q" for="e7">Colour code</label><input id="e7" type="text" value="${c.toUpperCase()}" maxlength="24" autocomplete="off" spellcheck="false" placeholder="#FF2A6D" aria-describedby="ehn"></div><div class="hprev" aria-hidden="true" style="--gc:${c};--gi:${i}"><span class="cr sh"><b class="tall">${esc(initials(g.name || '?'))}</b></span><span class="htab">Home</span></div></div><p class="hnote" id="ehn" data-hnote>${HINT}</p><button class="cta small" type="button" data-hsave>Use this colour</button></div>`; };
+    const huePrev = () => { const t = $('#e7', edb), w = $('#e6', edb), pv = $('.hprev', edb), note = $('[data-hnote]', edb), hex = readHue(t && t.value); if (!hex || !pv) return;
+      const [c, i] = hue(hex); pv.style.cssText = `--gc:${c};--gi:${i}`; if (w && w.value !== hex) w.value = hex;
+      if (note) { note.classList.remove('bad'); note.textContent = c !== hex ? `That one is too dark to stand out on the site's black background, so your page will use a lighter shade of it: ${c.toUpperCase()}.` : HINT; } };
+    const hueToggle = (b) => { const p = $('#ehue', edb); if (!p) return; hueOpen = p.hidden; p.hidden = !hueOpen; b.setAttribute('aria-expanded', String(hueOpen)); if (hueOpen) { huePrev(); p.scrollIntoView({ block: 'nearest' }); } };
+    const hueSave = async () => { const t = $('#e7', edb), note = $('[data-hnote]', edb), hex = readHue(t && t.value);
+      if (!hex) { if (note) { note.textContent = `That is not a colour code. ${HINT}`; note.classList.add('bad'); } if (t) t.focus(); return; }
+      const c = hue(hex)[0]; did(await GUILD.look(gid, { color: c }), c !== hex ? 'Colour changed. It was too dark for the site, so a lighter shade of it is used.' : 'Colour changed.'); };
+    const mine = (g) => `<section class="more1"><h3 class="tall gh">Your page</h3><form class="f" data-form="edit" novalidate><div class="pairf">${field('e1', 'Guild leader', g.leader, 64)}${field('e2', 'Discord', g.discord, 40, 'readonly', 'From your Discord sign-in.')}</div><div><label class="q" for="e3">About the guild</label><textarea id="e3" rows="3" maxlength="240">${esc(g.about)}</textarea></div><div><label class="q" for="e4">New logo</label><input id="e4" type="file" accept="image/*"><span class="err" data-err></span></div><button class="cta" type="submit">Save my page</button></form></section>${g.full === 'yes' ? `<section class="more1"><h3 class="tall gh" id="officers">Officers</h3><p class="lead2">Officers answer the applications to ${esc(g.name)} with you, can take a member off the list, post news and remove posts and photos. The page itself and the guild wars stay with you. Pick up to 5 from your members.</p><div data-efill="officers"></div></section><section class="more1"><h3 class="tall gh">Own look</h3><p class="q">Colour</p><div class="cols8">${Object.entries(COLORS).map(([k, [c, , l]]) => `<button type="button" data-color="${k}" style="background:${c}" class="${k === g.color ? 'on' : ''}" aria-pressed="${k === g.color}" aria-label="${l}"></button>`).join('')}${custBtn(g)}</div>${huePanel(g)}<p class="q">Banner</p><div class="scn">${Object.entries(SCENES).map(([k, [l, s]]) => `<button type="button" data-banner="${k}" class="${k === (g.banner || 'siege') ? 'on' : ''}" aria-pressed="${k === (g.banner || 'siege')}" aria-label="${l}"><img src="img/${k}-${s}.webp" alt="" loading="lazy"></button>`).join('')}</div><label class="q" for="e5">Or use your own picture</label><input id="e5" type="file" accept="image/*"><span class="err" data-err2></span></section>` : g.status === 'approved' ? full(g) : ''}`;
     const offs = (g) => { const l = (g.members || []).filter((m) => m.role !== 'leader');
       if (!l.length) return '<p class="none">No members yet. Players join the Members tab once you or an officer accept their application on the Apply tab. Then you can pick officers here.</p>';
       return `<ul class="oflist">${l.map((m) => { const o = m.role === 'officer'; return `<li${o ? ' class="off"' : ''}><span><b>${esc(m.name)}</b><small>Level ${m.level} ${(jobs[m.job] || jobs.vagrant).name}${o ? ', officer' : ''}</small></span><button class="cta small${o ? ' quiet' : ''}" type="button" data-off="${esc(m.id)}" data-on="${o ? '' : '1'}" data-who="${esc(m.name)}">${o ? 'Make member again' : 'Make officer'}</button></li>`; }).join('')}</ul>`; };
@@ -1124,7 +1157,7 @@ STORE.ready.then(function () {
         || `<div class="ask"><h3 class="tall">${own ? 'Schedule a guild war' : `Schedule a guild war with ${esc(g.name)}`}</h3><p>${own ? 'Pick a guild and a day on the calendar. Their leader confirms it with you.' : `Guild leaders: pick a day on the calendar. The leader of ${esc(g.name)} confirms it with you.`}</p><a class="cta bone" href="${own ? 'war' : `war?vs=${gid}`}">Open the calendar</a></div>`)
         + `<div class="bout"${x.w && !x.on ? ` data-at="${x.w.at}"` : ''}>${GV.pop(x.w, x.on, x.r)}</div>`
         + `<div class="hire"><h3 class="tall">Applications are open</h3><p>Players apply to ${esc(g.name)} right here, on its Apply tab.</p><a class="textlink" href="${gu(gid, 'apply')}">Apply to ${esc(g.name)}</a></div>`; };
-    const warBg = (g) => { const c = COLORS[g.color] || COLORS.violet; return `;--gw:${c[1] === '#fff' ? c[0] : `color-mix(in srgb, ${c[0]} 36%, #12071f)`}`; }; // the Guild war panel: the guild's colour, darker when it is a light one
+    const warBg = (g) => { const c = hue(g.color); return `;--gw:${c[1] === '#fff' ? c[0] : `color-mix(in srgb, ${c[0]} 36%, #12071f)`}`; }; // the Guild war panel: the guild's colour, darker when it is a light one
     const put = (el, h) => { if (el._h !== h) { el._h = h; holdFocus(el, () => { el.innerHTML = h; }); } }; // only when it changed: a part that did not change is left alone
 
     // what stays put while you type (built once) and what follows every change (filled again)
@@ -1177,7 +1210,8 @@ STORE.ready.then(function () {
     };
 
     let esig = '';
-    const edWire = () => { const e4 = $('#e4', edb), e5 = $('#e5', edb); if (!e4 || !e4.files.length) newLogo = null;   // keepTyped carried a picked logo over: it stays picked
+    const edWire = () => { const e4 = $('#e4', edb), e5 = $('#e5', edb), e6 = $('#e6', edb), e7 = $('#e7', edb);
+      if (e6 && e7) { e6.addEventListener('input', () => { e7.value = e6.value.toUpperCase(); huePrev(); }); e7.addEventListener('input', huePrev); e7.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const s = $('[data-hsave]', edb); if (s) s.click(); } }); huePrev(); } if (!e4 || !e4.files.length) newLogo = null;   // keepTyped carried a picked logo over: it stays picked
       if (e4) chooser(e4, $('[data-err]', edb), 320, true, (file) => { newLogo = file; });
       if (e5) chooser(e5, $('[data-err2]', edb), 1400, false, async (file) => { if (!file) return; e5.disabled = true; say('Saving your banner...'); did(await GUILD.look(gid, { banner: file }), 'Banner changed.'); e5.disabled = false; e5.value = ''; }); };
     const edDraw = (g, own) => {
@@ -1188,6 +1222,7 @@ STORE.ready.then(function () {
       if (s !== esig) { esig = s; keepTyped(edb, () => { edb.innerHTML = mine(g); }); edWire(); }
       // a new colour or banner only moves the mark: building the pop-up again would drop a logo that was picked but not saved yet
       $$('[data-color]', edb).forEach((b) => { const on = b.dataset.color === g.color; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      { const b = $('[data-cust]', edb); if (b) { const on = isHex(g.color), c = hue(g.color); b.classList.toggle('on', on); b.setAttribute('aria-label', 'Custom colour' + (on ? ', in use' : '')); b.style.cssText = `--hc:${c[0]};--hi:${c[1]}`; } }
       $$('[data-banner]', edb).forEach((b) => { const on = b.dataset.banner === (g.banner || 'siege'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
       $$('[data-efill]', edb).forEach((el) => put(el, offs(g)));
     };
@@ -1251,12 +1286,14 @@ STORE.ready.then(function () {
     };
     const onClick = (e) => {
       const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-      if (!('unlock' in d) && !d.color && !d.banner && !d.warA && !d.take && !d.off) return;
+      if ('cust' in d) { hueToggle(b); return; }
+      if (!('unlock' in d) && !d.color && !d.banner && !d.warA && !d.take && !d.off && !('hsave' in d)) return;
       busy(b, async () => {
         if ('unlock' in d) did(await GUILD.ask(gid), "Asked. CONQUER's leader sees it on the leader page.");
         if (d.take) did(await GUILD.take(gid, d.id, d.take === '1'), d.take === '1' ? `Accepted. ${d.who} is on the Members tab now. Tell them on Discord.` : `Declined. ${d.who}'s application is off the list. Tell them on Discord.`);
         if (d.off) did(await GUILD.officer(gid, d.off, d.on === '1'), d.on === '1' ? `${d.who} is an officer now: they answer the applications, post news and remove posts and photos.` : `${d.who} is a member again.`);
         if (d.color) did(await GUILD.look(gid, { color: d.color }), 'Colour changed.');
+        if ('hsave' in d) await hueSave();
         if (d.banner) did(await GUILD.look(gid, { banner: d.banner }), 'Banner changed.');
         if (d.warA) { const w = [...WAR.waiting(gid), ...WAR.sent(gid)].find((x) => x.id === d.id), t = w ? w.title : 'It'; did(await WAR.answer(d.id, d.warA), d.warA === 'confirmed' ? `Confirmed. ${t} is on ${w && WAR.has(w, 'conquer') ? 'the front page' : 'the Guild wars page'}.` : d.warA === 'declined' ? 'Declined. It was never announced.' : 'Cancelled.'); }
       });
@@ -1294,7 +1331,7 @@ STORE.ready.then(function () {
       const form = !mine ? '' : `<form class="f" data-report novalidate>${win && !foe ? '' : `<fieldset class="duo"><legend class="q">Who won?</legend>${[[w.A.id, w.A.name], [w.B.id, w.B.name], ['draw', 'Draw']].map(([v, t]) => `<label class="tick"><input type="radio" name="won" value="${v}"${WAR.said(w, mine) === v ? ' checked' : ''}><i></i><span>${esc(t)}</span></label>`).join('')}</fieldset>`}<div><label class="q" for="mv">MVP of ${esc(g(mine).name)}</label><input id="mv" type="text" maxlength="64" autocomplete="off" list="mvl" value="${esc(WAR.mvpOf(w, mine))}"><datalist id="mvl">${WAR.players(w, mine).map((x) => `<option value="${esc(x.name)}"></option>`).join('')}</datalist><p class="hint">Type the name, or pick one from your player list.</p></div>${foe && mine === w.A.id ? `<div><label class="q" for="mv2">MVP of ${esc(w.B.name)}</label><input id="mv2" type="text" maxlength="64" autocomplete="off" value="${esc(WAR.mvpOf(w, w.B.id))}"><p class="hint">Type the name their leader gives you, or leave it empty.</p></div>` : ''}<button class="cta" type="submit">Save</button><span class="err" role="alert"></span></form>`;
       return `<div><h2 class="tall">${esc(head)}</h2><p class="lead2">${esc(line)}</p><dl class="brief">${mvps}</dl><a class="textlink" href="rankings">See the guild war rankings</a></div>${form}`;
     };
-    const col = (g) => COLORS[g.color] || COLORS.violet;
+    const col = (g) => hue(g.color);
     // Share for everyone; Edit war and Delete war for CONQUER's leader and officers while the war has no result (21 December 2026,
     // Alfred: "can you build also an edit or delete guild war? coz some mistake can happen", "also a share button"). Edit opens the
     // pop-up below; Delete asks first, then takes the war down the way the leader page does (both guilds hear it is called off)

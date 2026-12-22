@@ -155,6 +155,31 @@ body:not(.staff) .staffonly { display: none; }
 .cols8 button:hover, .cols8 button.on { opacity: 1; }
 .cols8 button.on::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 9px; height: 5px; background: var(--ink); }
 .cols8 button:focus-visible { opacity: 1; outline: none; box-shadow: inset 0 0 0 3px var(--orchid), inset 0 0 0 6px var(--ink); }
+/* Own look, Custom (22 December 2026): the 9th button is a rainbow until a colour of the leader's own is in use, then that colour.
+   It opens the colour wheel, a box for the code and a small preview: the guild's shield and a tab in that colour */
+.cols8 .cust { width: auto; min-width: 112px; padding: 0 22px; display: grid; place-items: center; background: conic-gradient(from 200deg, #ff3b5c, #ffb020, #f5e83a, #2ecc71, #1ba7b8, #2b63ee, #8427f0, #f05aa8, #ff3b5c); }
+.cols8 .cust span { font-weight: 700; font-size: 15px; line-height: 1; color: var(--pale); background: rgba(10, 4, 20, 0.84); padding: 7px 11px; }
+.cols8 .cust.on { background: var(--hc); }
+.cols8 .cust.on span { background: none; color: var(--hi); padding-bottom: 14px; }
+.cols8 .cust.on::after { background: var(--hi); }
+.cols8 .cust[aria-expanded="true"] { opacity: 1; }
+.more1 .hue { margin: -6px 0 24px; padding: 18px 20px 20px; background: var(--night); box-shadow: inset 0 0 0 1px var(--edge); max-width: 640px; }
+.hue[hidden] { display: none; }
+.huer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 22px; }
+.hwheel { display: grid; justify-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--haze); cursor: pointer; }
+.hwheel input { width: 68px; height: 50px; padding: 0; border: 0; background: none; cursor: pointer; display: block; }
+.hwheel input::-webkit-color-swatch-wrapper { padding: 0; }
+.hwheel input::-webkit-color-swatch { border: 0; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.hwheel input::-moz-color-swatch { border: 0; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.hwheel input:focus-visible { outline: 3px solid var(--orchid); outline-offset: 3px; }
+.hcode { flex: 1 1 170px; min-width: 0; }
+.more1 .hcode .q + * { margin-bottom: 0; }
+.hcode input { font-family: ui-monospace, Consolas, "Courier New", monospace; letter-spacing: 0.04em; }
+.hprev { display: flex; align-items: center; gap: 12px; }
+.hprev .cr.sh { --cs: 50px; }
+.hprev .htab { background: var(--gc); color: var(--gi); font-weight: 700; padding: 13px 26px; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.hnote { margin: 14px 0; font-size: 15px; line-height: 1.4; color: var(--haze); max-width: 56ch; }
+.hnote.bad { color: #ff9be0; font-weight: 600; }
 .scn { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; max-width: 980px; }
 .scn button { aspect-ratio: 16 / 9; overflow: hidden; opacity: 0.55; transition: opacity 0.2s; }
 .scn button:hover, .scn button.on { opacity: 1; }
