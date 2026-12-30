@@ -1,6 +1,6 @@
 // Everything the site remembers: our players, guilds, guild wars, the chat, and who is looking.
 // It all lives in the guild's own database. This file is the only one that talks to it:
-//   * it signs people in with Discord and keeps them signed in on this device,
+//   * it signs people in, with Discord or with a username and a password, and keeps them signed in on this device,
 //   * it keeps one copy of what this visitor may see, so the pages can read it instantly,
 //   * it sends every change to the server, which decides whether that person may make it.
 // Every change is a promise for '' when it worked, or for a sentence to show when it did not.
@@ -14,7 +14,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   const HUGOT = 5; // players a guild may pull in from outside, per war
   const OFF = 'No connection to the guild site right now. Check your internet and try again.';
   const OOPS = 'That did not work. Try again in a moment.';
-  const SIGN = 'Sign in with Discord first.';
+  const SIGN = 'Sign in first.';
   const SKEY = 'conquer-session', CKEY = 'conquer-snap', AKEY = 'conquer-as';
   const ASBAD = 'You are looking at the site as someone else, so nothing can be changed. Press "Back to me" first.';
   const ls = {
@@ -183,6 +183,36 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     if (on === null) return OFF; if (!on) return 'Discord sign-in is not switched on yet. Please try again a little later.';
     location.href = `${API}/auth/v1/authorize?provider=discord&redirect_to=${encodeURIComponent(location.origin + location.pathname + location.search)}`; return '';
   };
+  /* ───────── an account made here: a username and a password (30 December 2026) ───────── */
+  // the address it signs in with is made from the username. The email address they type is never checked, so it is only kept with the
+  // account as a private note: it opens nothing (why: app.door_guard in db/schema.sql)
+  const doorOf = (username) => `${username.toLowerCase()}@conquerguild-flyff.github.io`;
+  const auth = async (path, body) => { // { v } or { bad, at }
+    if (AS) return { bad: ASBAD };
+    let r; try { r = await ask(`${API}/auth/v1/${path}`, { method: 'POST', headers: { apikey: KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) }, 30000); } catch { return { bad: OFF }; }
+    let v = {}; try { v = await r.json(); } catch { /* an empty answer */ }
+    if (r.ok) return { v: v || {} };
+    const code = String(v.error_code || v.code || v.error || '');
+    if (code === 'user_already_exists' || code === 'email_exists') return { bad: 'That username is taken. Try another one.', at: 'name' };
+    return { bad: code === 'invalid_credentials' || code === 'invalid_grant' ? 'That username and password do not match an account here. If you joined with Discord, use the Discord button.'
+      : code === 'weak_password' ? 'That password is too easy to guess. Make it longer, or mix letters and numbers.'
+      : r.status === 429 ? 'Too many tries. Wait a few minutes and try again.' : r.status >= 500 ? OFF : OOPS };
+  };
+  const enter = async (r) => { if (r.bad) return r; if (!r.v.access_token) return { bad: 'New accounts are not switched on yet. Please use Discord, or try again later.' }; keep(r.v); if (await load()) forget(); return { bad: '' }; }; // signed in: the page shows it
+  const DOOR = {
+    in: async (username, password) => enter(await auth('token?grant_type=password', { email: doorOf(username), password })),
+    up: async (username, contact, password) => {
+      if (AS) return { bad: ASBAD };
+      const c = await rpc('name_check', { p_name: username }, true); if (c.bad) return c; if (c.v) return { bad: String(c.v), at: 'name' };
+      return enter(await auth('signup', { email: doorOf(username), password, data: { username, contact } }));
+    },
+    name: (n) => change('name_take', { p_name: n }),
+    fresh: (pw) => change('pass_new', { p_password: pw }),                      // their own password, after a temporary one
+    people: async () => { const r = await rpc('pass_people', {}); return r.bad ? r : Array.isArray(r.v) ? { list: r.v } : { bad: String(r.v || OOPS) }; }, // our leader: the accounts made here
+    reset: async (id) => { const r = await rpc('pass_reset', { p_id: id }); return r.bad ? r : r.v && r.v.pw ? { pw: r.v.pw } : { bad: String(r.v || OOPS) }; },
+  };
+  // the database keeps the username of an account made here as "name (site)", so it is never taken for somebody's Discord name
+  const MARK = / \(site\)$/, isSite = (d) => MARK.test(d || ''), plain = (d) => String(d || '').replace(MARK, '');
   const signOut = async () => {
     if (AS) return ASBAD;
     const tok = ses && ses.access_token; out();
@@ -197,7 +227,14 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     shares: () => snap.me === 'conquer' || (ME.player() || {}).status === 'accepted', // may add photos to the Gallery page
     player: () => snap.players.find((p) => p.mine) || null,                     // their own application or member card
     card: () => snap.card || null,                                              // the same in another guild on this site: { team, status, ... } (one player, one guild)
-    user: () => snap.user,                                                      // { discord, shown, avatar } once signed in with Discord
+    user: () => snap.user && { ...snap.user, discord: plain(snap.user.discord), site: isSite(snap.user.discord) }, // { discord, shown, avatar, site } once signed in. site: an account made here, and discord is its username
+    pick: () => !!snap.pick,                                                    // an account made here that still has to choose a username
+    newpw: () => !!snap.newpw,                                                  // signed in with a temporary password: must choose their own
+    resets: () => !!snap.resets,                                                // may give out temporary passwords
+    raw: () => (snap.user || {}).discord || '',
+    plain, isSite, tag: (d) => (isSite(d) ? `site username ${plain(d)}` : `Discord ${d || ''}`), // how staff and leaders read who somebody is
+    reach: () => (isSite((snap.user || {}).discord) ? 'and the answer shows here and on the bell at the top of the page' : 'and messages you on Discord'),
+    DOOR,
     chatAs: () => snap.chatas || '',
     cname: () => snap.cname || '',                                              // the name they like and comment on news under ([CONQ]derf); '' if they may only read
     helps: () => snap.guilds.filter((g) => g.helps && !g.mine && g.status === 'approved'), // the other guilds whose leader named them an officer: they answer its applications                                            // how their chat lines are signed, [CONQ]derf, if they may write

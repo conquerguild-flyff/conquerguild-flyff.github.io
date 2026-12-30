@@ -263,7 +263,7 @@ footer .tz { margin-top: 40px; font-size: 15px; }
 .filter .set button:hover { color: var(--pale); background: var(--deep); }
 .filter .set button.on { color: var(--pale); border-color: var(--violet); }
 .filter input[type="search"] { margin-left: auto; width: 210px; flex: none; }
-input[type="text"], input[type="search"], input[type="number"], textarea, select { background: var(--deep); color: var(--pale); border: 1px solid #58337f; font: inherit; padding: 12px 14px; border-radius: 0; width: 100%; }
+input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="number"], textarea, select { background: var(--deep); color: var(--pale); border: 1px solid #58337f; font: inherit; padding: 12px 14px; border-radius: 0; width: 100%; }
 input::placeholder, textarea::placeholder { color: #9587b0; }
 input[readonly] { background: #100720; border-style: dashed; color: var(--silver); cursor: default; }
 input[readonly]:focus { outline-color: #58337f; border-color: #58337f; }
@@ -683,7 +683,21 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
 .dcfirst li { position: relative; padding-left: 28px; color: #ddd3ee; }
 .dcfirst li::before { content: ""; position: absolute; left: 2px; top: 0.4em; width: 12px; height: 12px; background: var(--violet); transform: skewX(-18deg); }
 .dcfirst li b { display: block; color: var(--pale); font-size: 19px; }
-.dcfirst .cta { margin: 26px 0 18px; }
+.dcfirst .ways { display: flex; flex-wrap: wrap; gap: 14px; margin: 26px 0 18px; }
+.dcfirst .cta { margin: 0; }
+.pfind { max-width: 420px; margin: 18px 0; }
+@media (min-width: 768px) { [data-plist] .req { grid-template-columns: minmax(0, 1fr) auto; } }
+.tpw { font-family: Consolas, Menlo, monospace; font-size: 22px; color: #fff; user-select: all; }
+/* the sign-in pop-up (30 December 2026) */
+.pop.door1 { width: min(480px, 100%); }
+.door1 .npb { display: grid; gap: 16px; }
+.door1 .npb > p { margin: 0; }
+.door1 .npb b { overflow-wrap: anywhere; }
+.door1 .f { gap: 16px; }
+.door1 .f > .cta { justify-self: stretch; }
+.door1 .eye { justify-self: start; margin-top: -8px; font-size: 15px; }
+.door1 .or { display: flex; align-items: center; gap: 14px; color: var(--haze); font-size: 15px; }
+.door1 .or::before, .door1 .or::after { content: ""; flex: 1; height: 1px; background: var(--edge); }
 .dcfirst .hint, .apply .dcfirst .hint { color: var(--haze); font-size: 16px; margin: 0; }
 .apply fieldset { border: 0; margin-bottom: 44px; min-width: 0; }
 .apply legend, .apply .q { font-weight: 700; font-size: 20px; margin-bottom: 6px; display: block; }
@@ -938,6 +952,7 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
   .apply { display: flex; flex-direction: column-reverse; gap: 36px; padding: 10px var(--pad) 80px; align-items: stretch; }
   .apply.nodc .card { display: none; } /* the notice comes first on a phone */
   .dcfirst .cta { display: block; width: 100%; }
+  .dcfirst .ways { display: grid; }
   .two { grid-template-columns: 1fr; }
   .ticks span:first-child, .ticks span:last-child { display: none; }
   .jobs { gap: 6px; }
