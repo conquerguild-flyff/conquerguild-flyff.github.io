@@ -1070,7 +1070,10 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
 @keyframes breathe { 50% { opacity: 0.9; } }
 /* on the front page it is the first thing people see, so it is larger there until they scroll. Signed in, the bell and the name stand next
    to it: then only on a screen with room for all of it */
-[data-page="home"] .nav:not(.solid):not(:has(.bell:not([hidden]))) .mark picture img { height: clamp(128px, calc(156 * var(--u)), 186px); margin-top: -12px; }
+@media (min-width: 768px) { [data-page="home"] .nav:not(.solid):not(:has(.bell:not([hidden]))) .mark picture img { height: clamp(128px, calc(156 * var(--u)), 186px); margin-top: -12px; } }
 @media (min-width: 1600px) { [data-page="home"] .nav:not(.solid):has(.bell:not([hidden])) .mark picture img { height: clamp(128px, calc(156 * var(--u)), 186px); margin-top: -12px; } }
-@media (max-width: 767px) { [data-page="home"] .nav:not(.solid) .mark picture img { height: 96px; margin-top: -10px; } }
+@media (max-width: 767px) { [data-page="home"] .nav:not(.solid) .mark picture img { height: 92px; margin-top: -9px; } }
 .err.calm { color: var(--haze); }
+/* the front page's moving picture (js/hero.js) lies over the still one and fades in */
+.pic .bg.live { opacity: 0; transition: opacity 0.9s; pointer-events: none; }
+.pic .bg.live.on { opacity: 1; }
