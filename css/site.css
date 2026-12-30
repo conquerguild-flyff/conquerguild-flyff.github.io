@@ -1057,3 +1057,20 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 34px; border: 0; bo
   .orow > .post { margin: 4px 0 0; padding: 6px 4px 30px; }
   .older .ofind select { flex: 1 1 100%; }
 }
+
+/* CONQUER's own logo moves since 30 December 2026 (its shine and sparks are in the picture). Its glow breathes here, which costs nothing.
+   ::before is a dark cushion that lifts it off the artwork behind it, ::after the glow */
+.mark, .crest { position: relative; }
+.mark picture, .crest picture { display: block; position: relative; flex: none; }
+.mark picture::before, .mark picture::after, .crest picture::after { content: ""; position: absolute; inset: -22%; z-index: -1; border-radius: 50%; pointer-events: none; }
+.mark picture::before { background: radial-gradient(closest-side, rgba(7, 4, 12, 0.82) 30%, rgba(7, 4, 12, 0.45) 62%, rgba(7, 4, 12, 0)); transition: opacity 0.35s; }
+.nav.solid .mark picture::before { opacity: 0; }
+.mark picture::after, .crest picture::after { background: radial-gradient(closest-side, rgba(150, 70, 255, 0.6), rgba(132, 39, 240, 0)); opacity: 0.25; }
+@media (prefers-reduced-motion: no-preference) { .mark picture::after, .crest picture::after { animation: breathe 3s ease-in-out infinite; } }
+@keyframes breathe { 50% { opacity: 0.9; } }
+/* on the front page it is the first thing people see, so it is larger there until they scroll. Signed in, the bell and the name stand next
+   to it: then only on a screen with room for all of it */
+[data-page="home"] .nav:not(.solid):not(:has(.bell:not([hidden]))) .mark picture img { height: clamp(128px, calc(156 * var(--u)), 186px); margin-top: -12px; }
+@media (min-width: 1600px) { [data-page="home"] .nav:not(.solid):has(.bell:not([hidden])) .mark picture img { height: clamp(128px, calc(156 * var(--u)), 186px); margin-top: -12px; } }
+@media (max-width: 767px) { [data-page="home"] .nav:not(.solid) .mark picture img { height: 96px; margin-top: -10px; } }
+.err.calm { color: var(--haze); }

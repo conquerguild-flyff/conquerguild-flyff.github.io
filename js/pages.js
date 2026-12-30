@@ -26,7 +26,7 @@ STORE.ready.then(function () {
   /* ───────── guild war announcement: front page, pop-up and events page ───────── */
   const { name, warCard, crest, todo } = UI;
   const link = (w) => `match?w=${w.id}`;
-  const VIEW = UI.warViews({ us: 'conquer', logo: () => '<img src="img/logo-l.webp" alt="CONQUER" width="625" height="640">', others: WAR.others });
+  const VIEW = UI.warViews({ us: 'conquer', logo: () => `<img src="${GUILD.HOME.logo}" alt="CONQUER" width="520" height="520">`, others: WAR.others });
   const paintWars = () => { const w = WAR.next(), on = w && w.at <= Date.now(), r = WAR.latest(); $$('[data-war]').forEach((el) => { el.innerHTML = VIEW[el.dataset.war](w, on, r); }); if (!on) tick(); };
   paintWars(); document.addEventListener('store', paintWars);
 
@@ -54,7 +54,7 @@ STORE.ready.then(function () {
     const newest = () => { const a = ask(), h = UI.popPost('conquer') || cal; if (a && h !== was) { was = h; UI.keepVids(a.parentElement, () => { a.outerHTML = h; }); } };
     newest(); document.addEventListener('store', newest);
     // the welcome on top of it: for whoever reads it, with our numbers (members, guilds on this site with us, guild wars with a result)
-    const hello = () => UI.hello($('[data-hello]', news), { title: 'CONQUER', us: true, logo: '<img src="img/logo-l.webp" alt="" width="625" height="640">', bg: { src: 'img/hero-1800.webp', set: 'img/hero-900.webp 900w, img/hero-1800.webp 1800w' },
+    const hello = () => UI.hello($('[data-hello]', news), { title: 'CONQUER', us: true, logo: `<img src="${GUILD.HOME.logo}" alt="" width="520" height="520">`, bg: { src: 'img/hero-1800.webp', set: 'img/hero-900.webp 900w, img/hero-1800.webp 1800w' },
       mine: ME.boss() || (ME.player() || {}).status === 'accepted',
       nums: [[TEAM.list().length, 'member', 'members'], [GUILD.list().length + 1, 'guild on this site', 'guilds on this site'], [[...WAR.confirmed(), ...WAR.past()].filter((w) => WAR.has(w, 'conquer') && WAR.winner(w)).length, 'guild war fought', 'guild wars fought']] });
     hello(); document.addEventListener('store', hello);

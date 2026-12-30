@@ -70,11 +70,12 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     return { bad: OOPS };
   };
   // a picture into this person's own folder. name: 'logo', 'banner', 'me', or '' for one more photo. Answers { url } or { bad }
-  const EXT = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/png': 'png' };
+  const EXT = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/png': 'png', 'image/gif': 'gif' };
   const upload = async (name, file) => {
     if (AS) return { bad: ASBAD };
     const tok = await token(), ext = file && EXT[file.type]; if (!tok) return { bad: SIGN };
-    if (!ext || file.size > 690000) return { bad: 'That picture could not be saved. Try another one.' };
+    if (!ext || file.size > (name === 'banner' || name === 'logo' ? 1550000 : 690000)) // a logo or a banner may be a moving picture
+      return { bad: 'That picture could not be saved. Try another one.' };
     const path = `${ses.uid}/${name || 'p-' + Math.random().toString(36).slice(2, 10)}.${ext}`; let r;
     try { r = await ask(`${API}/storage/v1/object/pics/${path}`, { method: 'POST', headers: { apikey: KEY, authorization: 'Bearer ' + tok, 'content-type': file.type, 'x-upsert': 'true', 'cache-control': 'max-age=31536000' }, body: file }, 60000); } catch { return { bad: OFF }; }
     if (!r.ok) return { bad: r.status >= 500 ? OFF : 'That picture could not be saved. If you already have many pictures here, remove one first.' };
@@ -174,7 +175,8 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   /* ───────── who is looking: a visitor, our staff ('conquer'), the leader of a guild, or one of our players ───────── */
-  const HOME = { id: 'conquer', name: 'CONQUER', home: true, status: 'approved', full: 'yes', color: 'violet', logo: 'img/logo-l.webp', leader: '', discord: '', about: 'The guild that runs this site.' };
+  const HOME = { id: 'conquer', name: 'CONQUER', home: true, status: 'approved', full: 'yes', color: 'violet', logo: `img/logo-l${matchMedia('(prefers-reduced-motion: reduce)').matches ? '-still' : ''}.webp`, // it moves, except for people who switched animations off
+     leader: '', discord: '', about: 'The guild that runs this site.' };
   const find = (gid) => (gid === 'conquer' ? HOME : snap.guilds.find((g) => g.id === gid) || null);
   const myGuild = () => (snap.me === 'conquer' ? HOME : snap.guilds.find((g) => g.mine && (g.status === 'waiting' || g.status === 'approved')) || null);
   const signIn = async () => { // off to Discord, and back to this same page

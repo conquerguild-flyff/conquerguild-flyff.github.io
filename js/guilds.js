@@ -69,6 +69,58 @@ window.UI = (() => {
     };
     im.src = u;
   });
+  /* Moving pictures (Alfred, 30 December 2026: the other guilds asked for a GIF as their logo and banner). A GIF off the internet is often many
+     MB, so the browser takes it apart, makes every frame smaller and puts them back together as one moving WebP: the same picture, a
+     fraction of the size, and the glow keeps its soft edges. A browser that can not do that (older iPhones) sends the GIF as it is, if it
+     is small enough. Answers null when the picture does not move: then it goes the ordinary way. */
+  const CAP = { logo: 400000, banner: 1500000 };
+  const isMoving = (b) => {
+    const at = (i, t) => [...t].every((c, k) => b[i + k] === c.charCodeAt(0));
+    if (at(0, 'RIFF') && at(8, 'WEBP')) return at(12, 'VP8X') && !!(b[20] & 2);
+    if (!at(0, 'GIF8')) return false;
+    let i = 13 + (b[10] & 128 ? 3 << ((b[10] & 7) + 1) : 0), n = 0; // walks the blocks of the GIF and counts its frames
+    const skip = () => { while (i < b.length && b[i]) i += b[i] + 1; i++; };
+    while (i < b.length) { if (b[i] === 0x21) { i += 2; skip(); } else if (b[i] === 0x2c) { if (++n > 1) return true; const p = b[i + 9]; i += 10 + (p & 128 ? 3 << ((p & 7) + 1) : 0) + 1; skip(); } else break; }
+    return false;
+  };
+  const webpOf = (frames, w, h) => { // frames: [the bytes of one WebP picture, how long it shows]
+    const u24 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255], u32 = (n) => [...u24(n), (n >>> 24) & 255], tag = (t) => [...t].map((c) => c.charCodeAt(0));
+    const parts = [], add = (t, len, ...d) => { parts.push(new Uint8Array([...tag(t), ...u32(len)]), ...d); if (len & 1) parts.push(new Uint8Array(1)); };
+    add('VP8X', 10, new Uint8Array([0x12, 0, 0, 0, ...u24(w - 1), ...u24(h - 1)])); add('ANIM', 6, new Uint8Array(6)); // 0x12: it moves and may be see-through. Six zeros: it plays for ever
+    for (const [b, ms] of frames) {
+      const keep = []; let i = 12, len = 16;
+      while (i + 8 <= b.length) { const t = String.fromCharCode(...b.subarray(i, i + 4)), n = b[i + 4] | (b[i + 5] << 8) | (b[i + 6] << 16) | (b[i + 7] << 24), end = Math.min(b.length, i + 8 + n + (n & 1)); if (/^(ALPH|VP8 |VP8L)$/.test(t)) { keep.push(b.subarray(i, end)); len += end - i; } i = end; }
+      add('ANMF', len, new Uint8Array([...u24(0), ...u24(0), ...u24(w - 1), ...u24(h - 1), ...u24(ms), 2]), ...keep); // 2: each frame replaces the one before it
+    }
+    const size = parts.reduce((n, p) => n + p.length, 4); return new Blob([new Uint8Array([...tag('RIFF'), ...u32(size), ...tag('WEBP')]), ...parts], { type: 'image/webp' });
+  };
+  const moving = async (file, max, what, busyNow) => {
+    if (!/^image\/(gif|webp)$/.test(file.type)) return null;
+    const cap = CAP[what], mb = (n) => (n / 1e6).toFixed(1) + ' MB'; if (file.size > 40e6) throw new Error('That GIF is too big. Use one under 40 MB.');
+    const buf = await file.arrayBuffer(); if (!isMoving(new Uint8Array(buf))) return null;
+    busyNow();
+    const c = document.createElement('canvas'); c.width = c.height = 2; const can = 'ImageDecoder' in window && (await new Promise((r) => c.toBlob(r, 'image/webp'))).type === 'image/webp' && (await ImageDecoder.isTypeSupported(file.type));
+    if (!can) { if (file.size <= cap) return file; throw new Error(`This browser can only take a GIF up to ${mb(cap)}, and yours is ${mb(file.size)}. Try it in Chrome on a computer: there it is made smaller for you.`); }
+    const dec = new ImageDecoder({ data: buf, type: file.type });
+    try {
+      await dec.tracks.ready; await dec.completed; const n = dec.tracks.selectedTrack.frameCount, at = []; let total = 0;
+      const frame = async (i) => (await dec.decode({ frameIndex: i })).image;
+      for (let i = 0; i < n; i++) { const f = await frame(i), ms = Math.round((f.duration || 0) / 1000); at.push(total); total += ms < 20 ? 100 : ms; f.close(); }
+      for (const [size, q, most] of [[1, 0.74, 75], [0.85, 0.62, 60], [0.7, 0.5, 48], [0.55, 0.42, 36], [0.4, 0.36, 24]]) {
+        const gap = Math.max(60, total / most) - 5, pick = []; for (let i = 0; i < n; i++) if (!pick.length || at[i] - at[pick[pick.length - 1]] >= gap) pick.push(i);
+        const out = []; let sum = 0, x = null;
+        for (let k = 0; k < pick.length && sum <= cap; k++) {
+          const f = await frame(pick[k]);
+          if (!x) { const z = Math.min(1, (max * size) / Math.max(f.displayWidth, f.displayHeight)); c.width = Math.max(1, Math.round(f.displayWidth * z)); c.height = Math.max(1, Math.round(f.displayHeight * z)); x = c.getContext('2d'); }
+          x.clearRect(0, 0, c.width, c.height); x.drawImage(f, 0, 0, c.width, c.height); f.close();
+          const b = new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/webp', q))).arrayBuffer()); sum += b.length + 24;
+          out.push([b, (k + 1 < pick.length ? at[pick[k + 1]] : total) - at[pick[k]]]);
+        }
+        if (sum <= cap) return webpOf(out, c.width, c.height);
+      }
+    } catch (e) { console.warn('GIF:', e); throw new Error('This browser cannot open that GIF. Try another one.'); } finally { dec.close(); }
+    throw new Error('That GIF is too long to keep. Use a shorter one.');
+  };
   const jobList = ['First job', 'Second job', 'Third job'].map((l, i) => `<optgroup label="${l}">${Object.keys(jobs).filter((j) => jobs[j].tier === i + 1).map((j) => `<option value="${j}">${jobs[j].name}</option>`).join('')}</optgroup>`).join('');
   // one guild war request or announced war, for whoever may answer it
   // the whole announcement of a war: the time, where to gather, who respawns where, and the rules both leaders agreed to
@@ -837,11 +889,11 @@ window.UI = (() => {
     bar.addEventListener('click', (e) => { const b = e.target.closest('[data-compose]'); if (b) compose(b.dataset.compose === 'pic'); });
     draw(); return draw;
   };
-  return { ICON, lockName, shareUrl, COLORS, SCENES, hue, isHex, lift, readHue, tint, initials, crest, name, fit, page, gu, lock, scene, shrink, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, holdFocus, keepVids, stopVids, videoOf, linked, short, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, hello, popPost, wall, news, newsForm, recent, ago };
+  return { ICON, lockName, shareUrl, COLORS, SCENES, hue, isHex, lift, readHue, tint, initials, crest, name, fit, page, gu, lock, scene, shrink, moving, pack, jobList, warCard, brief, facts, esc, toast, busy, keepTyped, holdFocus, keepVids, stopVids, videoOf, linked, short, todo, fitN, face, jobName, mate, mvp, last, warViews, soon, free, bulletin, hello, popPost, wall, news, newsForm, recent, ago };
 })();
 
 STORE.ready.then(function () {
-  const { ICON, shareUrl, COLORS, SCENES, hue, isHex, lift, readHue, tint, initials, crest, name, page, gu, lock, scene, shrink, jobList, warCard, brief, esc, toast, busy, keepTyped, holdFocus, todo, mate, warViews, ago } = UI, { jobs } = CONQUER;
+  const { ICON, lockName, shareUrl, COLORS, SCENES, hue, isHex, lift, readHue, tint, initials, crest, name, page, gu, lock, scene, shrink, moving, jobList, warCard, brief, esc, toast, busy, keepTyped, holdFocus, todo, mate, warViews, ago } = UI, { jobs } = CONQUER;
   const here = document.body.dataset.page, q = new URLSearchParams(location.search);
   const on = (fn) => document.addEventListener('store', fn);
   const clock = (at) => new Date(at).toLocaleTimeString('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
@@ -1091,7 +1143,13 @@ STORE.ready.then(function () {
 
   /* ───────── shared: pictures chosen by the visitor ───────── */
   // done(file), or done(null) when the picture could not be used or the choice was emptied: an earlier one must not be saved instead
-  const chooser = (input, err, max, clear, done) => input.addEventListener('change', async () => { const f = input.files[0]; err.textContent = ''; if (!f) { done(null); return; } try { done(await shrink(f, max, clear)); } catch (e) { err.textContent = e.message; input.value = ''; done(null); } });
+  // what: 'logo' or 'banner', which may move. While a GIF is made ready its form can not be sent, or it would be saved without it
+  const chooser = (input, err, max, clear, done, what) => input.addEventListener('change', async () => {
+    const f = input.files[0], send = input.form && $('[type=submit]', input.form); err.textContent = ''; if (!f) { done(null); return; }
+    const wait = (on) => { input.disabled = on; if (send) send.disabled = on; err.classList.toggle('calm', on); err.textContent = on ? 'Getting your GIF ready. This can take a few seconds.' : ''; }; let got = null, bad = '';
+    try { got = (what && (await moving(f, max, what, () => wait(true)))) || (await shrink(f, max, clear)); } catch (e) { bad = e.message; }
+    wait(false); if (bad) { err.textContent = bad; input.value = ''; } done(got);
+  });
   const roll = (g) => { const w = WAR.ahead().find((x) => WAR.has(x, g.id)); return w ? `${WAR.date(w.at, { weekday: 'short', month: 'short', day: 'numeric' })}, vs ${esc((w.A.id === g.id ? w.B : w.A).name)}` : 'No guild war planned'; };
 
   /* ───────── front page: the other guilds, and room for the next one ───────── */
@@ -1118,7 +1176,7 @@ STORE.ready.then(function () {
       lenis.resize();
     };
     ['gn', 'gl', 'ga'].forEach((k) => f[k].addEventListener('input', () => { if (v(k) && $('#e-' + k)) err(k, ''); show(); }));
-    chooser($('#gp'), $('#e-gp'), 320, true, (file) => { logo = file; if (pic) URL.revokeObjectURL(pic); pic = file ? URL.createObjectURL(file) : ''; $('[data-nologo]').hidden = !file; show(); });
+    chooser($('#gp'), $('#e-gp'), 320, true, (file) => { logo = file; if (pic) URL.revokeObjectURL(pic); pic = file ? URL.createObjectURL(file) : ''; $('[data-nologo]').hidden = !file; show(); }, 'logo');
     $('[data-nologo]').addEventListener('click', (e) => { logo = null; if (pic) URL.revokeObjectURL(pic); pic = ''; $('#gp').value = ''; e.currentTarget.hidden = true; show(); });
     f.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1196,7 +1254,7 @@ STORE.ready.then(function () {
     const hueSave = async () => { const t = $('#e7', edb), note = $('[data-hnote]', edb), hex = readHue(t && t.value);
       if (!hex) { if (note) { note.textContent = `That is not a colour code. ${HINT}`; note.classList.add('bad'); } if (t) t.focus(); return; }
       const c = hue(hex)[0]; did(await GUILD.look(gid, { color: c }), c !== hex ? 'Colour changed. It was too dark for the site, so a lighter shade of it is used.' : 'Colour changed.'); };
-    const mine = (g) => `<section class="more1"><h3 class="tall gh">Your page</h3><form class="f" data-form="edit" novalidate><div class="pairf">${field('e1', 'Guild leader', g.leader, 64)}${ME.isSite(g.discord) ? field('e2', 'Username', ME.plain(g.discord), 40, 'readonly', 'From your account on this site.') : field('e2', 'Discord', g.discord, 40, 'readonly', 'From your Discord sign-in.')}</div><div><label class="q" for="e3">About the guild</label><textarea id="e3" rows="3" maxlength="240">${esc(g.about)}</textarea></div><div><label class="q" for="e4">New logo</label><input id="e4" type="file" accept="image/*"><span class="err" data-err></span></div><button class="cta" type="submit">Save my page</button></form></section>${g.full === 'yes' ? `<section class="more1"><h3 class="tall gh" id="officers">Officers</h3><p class="lead2">Officers answer the applications to ${esc(g.name)} with you, can take a member off the list, post news and remove posts and photos. The page itself and the guild wars stay with you. Pick up to 5 from your members.</p><div data-efill="officers"></div></section><section class="more1"><h3 class="tall gh">Own look</h3><p class="q">Colour</p><div class="cols8">${Object.entries(COLORS).map(([k, [c, , l]]) => `<button type="button" data-color="${k}" style="background:${c}" class="${k === g.color ? 'on' : ''}" aria-pressed="${k === g.color}" aria-label="${l}"></button>`).join('')}${custBtn(g)}</div>${huePanel(g)}<p class="q">Banner</p><div class="scn">${Object.entries(SCENES).map(([k, [l, s]]) => `<button type="button" data-banner="${k}" class="${k === (g.banner || 'siege') ? 'on' : ''}" aria-pressed="${k === (g.banner || 'siege')}" aria-label="${l}"><img src="img/${k}-${s}.webp" alt="" loading="lazy"></button>`).join('')}</div><label class="q" for="e5">Or use your own picture</label><input id="e5" type="file" accept="image/*"><span class="err" data-err2></span></section>` : g.status === 'approved' ? full(g) : ''}`;
+    const mine = (g) => `<section class="more1"><h3 class="tall gh">Your page</h3><form class="f" data-form="edit" novalidate><div class="pairf">${field('e1', 'Guild leader', g.leader, 64)}${ME.isSite(g.discord) ? field('e2', 'Username', ME.plain(g.discord), 40, 'readonly', 'From your account on this site.') : field('e2', 'Discord', g.discord, 40, 'readonly', 'From your Discord sign-in.')}</div><div><label class="q" for="e3">About the guild</label><textarea id="e3" rows="3" maxlength="240">${esc(g.about)}</textarea></div><div><label class="q" for="e4">New logo (a picture or a GIF)</label><input id="e4" type="file" accept="image/*"><span class="err" data-err></span></div><button class="cta" type="submit">Save my page</button></form></section>${g.full === 'yes' ? `<section class="more1"><h3 class="tall gh" id="officers">Officers</h3><p class="lead2">Officers answer the applications to ${esc(g.name)} with you, can take a member off the list, post news and remove posts and photos. The page itself and the guild wars stay with you. Pick up to 5 from your members.</p><div data-efill="officers"></div></section><section class="more1"><h3 class="tall gh">Own look</h3><p class="q">Colour</p><div class="cols8">${Object.entries(COLORS).map(([k, [c, , l]]) => `<button type="button" data-color="${k}" style="background:${c}" class="${k === g.color ? 'on' : ''}" aria-pressed="${k === g.color}" aria-label="${l}"></button>`).join('')}${custBtn(g)}</div>${huePanel(g)}<p class="q">Banner</p><div class="scn">${Object.entries(SCENES).map(([k, [l, s]]) => `<button type="button" data-banner="${k}" class="${k === (g.banner || 'siege') ? 'on' : ''}" aria-pressed="${k === (g.banner || 'siege')}" aria-label="${l}"><img src="img/${k}-${s}.webp" alt="" loading="lazy"></button>`).join('')}</div><label class="q" for="e5">Or use your own picture or GIF</label><input id="e5" type="file" accept="image/*"><span class="err" data-err2></span></section>` : g.status === 'approved' ? full(g) : ''}`;
     const offs = (g) => { const l = (g.members || []).filter((m) => m.role !== 'leader');
       if (!l.length) return '<p class="none">No members yet. Players join the Members tab once you or an officer accept their application on the Apply tab. Then you can pick officers here.</p>';
       return `<ul class="oflist">${l.map((m) => { const o = m.role === 'officer'; return `<li${o ? ' class="off"' : ''}><span><b>${esc(m.name)}</b><small>Level ${m.level} ${(jobs[m.job] || jobs.vagrant).name}${o ? ', officer' : ''}</small></span><button class="cta small${o ? ' quiet' : ''}" type="button" data-off="${esc(m.id)}" data-on="${o ? '' : '1'}" data-who="${esc(m.name)}">${o ? 'Make member again' : 'Make officer'}</button></li>`; }).join('')}</ul>`; };
@@ -1267,8 +1325,8 @@ STORE.ready.then(function () {
     let esig = '';
     const edWire = () => { const e4 = $('#e4', edb), e5 = $('#e5', edb), e6 = $('#e6', edb), e7 = $('#e7', edb);
       if (e6 && e7) { e6.addEventListener('input', () => { e7.value = e6.value.toUpperCase(); huePrev(); }); e7.addEventListener('input', huePrev); e7.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const s = $('[data-hsave]', edb); if (s) s.click(); } }); huePrev(); } if (!e4 || !e4.files.length) newLogo = null;   // keepTyped carried a picked logo over: it stays picked
-      if (e4) chooser(e4, $('[data-err]', edb), 320, true, (file) => { newLogo = file; });
-      if (e5) chooser(e5, $('[data-err2]', edb), 1400, false, async (file) => { if (!file) return; e5.disabled = true; say('Saving your banner...'); did(await GUILD.look(gid, { banner: file }), 'Banner changed.'); e5.disabled = false; e5.value = ''; }); };
+      if (e4) chooser(e4, $('[data-err]', edb), 320, true, (file) => { newLogo = file; }, 'logo');
+      if (e5) chooser(e5, $('[data-err2]', edb), 1400, false, async (file) => { if (!file) return; e5.disabled = true; say('Saving your banner...'); did(await GUILD.look(gid, { banner: file }), 'Banner changed.'); e5.disabled = false; e5.value = ''; }, 'banner'); };
     const edDraw = (g, own) => {
       if (!edb) return;
       if (!own) { if (edOpen()) popClose(ed); if (esig) { esig = ''; edb.innerHTML = ''; } return; }
