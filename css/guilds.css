@@ -421,6 +421,7 @@ select { padding-right: 46px; text-overflow: ellipsis; } /* the words never run 
   .lb tr > :nth-child(3) { display: none; } /* wars played is the other three added up */
   .lb tbody td, .lb tbody th { padding: 10px 5px; }
   .lb tbody td { font-size: 17px; width: 40px; }
+  .lb tbody td:nth-child(7) { width: 52px; padding-left: 2px; padding-right: 2px; white-space: nowrap; }
   .lb tbody td:first-child { width: 44px; font-size: 30px; border-left-width: 5px; }
   .lb tbody th a { gap: 10px; --cs: 34px; font-size: 16px; }
 }
