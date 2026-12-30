@@ -175,7 +175,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   /* ───────── who is looking: a visitor, our staff ('conquer'), the leader of a guild, or one of our players ───────── */
-  const HOME = { id: 'conquer', name: 'CONQUER', home: true, status: 'approved', full: 'yes', color: 'violet', logo: `img/logo-l${matchMedia('(prefers-reduced-motion: reduce)').matches ? '-still' : ''}.webp`, // it moves, except for people who switched animations off
+  const HOME = { id: 'conquer', name: 'CONQUER', home: true, status: 'approved', full: 'yes', color: 'violet', logo: 'img/logo-l.webp', // it moves
      leader: '', discord: '', about: 'The guild that runs this site.' };
   const find = (gid) => (gid === 'conquer' ? HOME : snap.guilds.find((g) => g.id === gid) || null);
   const myGuild = () => (snap.me === 'conquer' ? HOME : snap.guilds.find((g) => g.mine && (g.status === 'waiting' || g.status === 'approved')) || null);
