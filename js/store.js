@@ -5,7 +5,7 @@
 //   * it sends every change to the server, which decides whether that person may make it.
 // Every change is a promise for '' when it worked, or for a sentence to show when it did not.
 // Loaded before every other script, so the first answer is already on its way while the rest loads.
-const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
+const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS, MARKET } = (() => {
   const API = 'https://opegmfknzprpukrltjjd.supabase.co';
   // the site's public key: it opens nothing by itself, the database checks every request against the signed-in person
   const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9wZWdtZmtuenBycHVrcmx0ampkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MjkxNzMsImV4cCI6MjExMzEwNTE3M30.ZCSOOMnM5ds9-tYiM7wC5aywWfhS6aCkLjsJcHlQnQQ';
@@ -90,9 +90,9 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
   /* ───────── the copy this visitor may see ───────── */
   // on a guild's page its long lists come along; on our News and events page the comments under our posts ('conquer', 20 December 2026)
   // (a guild's own page, /sirius, says which guild it is in data-g: 21 December 2026)
-  const GID = document.body.dataset.g || (/\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : /\/events(\.html)?$/.test(location.pathname) ? 'conquer' : null);
+  const GID = document.body.dataset.g || (/\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : /\/events(\.html)?$/.test(location.pathname) ? 'conquer' : /\/(market|my-listings)(\.html)?$/.test(location.pathname) ? 'market' : null); // the Market comes along on its own two pages only
   const WID = /\/match(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('w') || null : null; // on a war's page the line-ups of an older war come along
-  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [], card: null, notes: [], news: [] });
+  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [], card: null, notes: [], news: [], market: null });
   const sigOf = (s) => JSON.stringify({ ...s, now: 0 });
   let snap = blank(), fresh = false, cur = null, next = null;
   // notes marked read on this device: id -> { at: the note's time, done: when the server had it (Infinity until then). An answer that
@@ -444,10 +444,35 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS } = (() => {
     },
   };
 
+  /* ───────── the Market (31 December 2026): what players sell in the game. Everyone signed in sells and buys; js/market.js shows it ───────── */
+  const goods = (k) => (((snap.market || {})[k]) || []).map((m) => (m.big && m.small ? urls(m) : m));
+  const MARKET = {
+    list: () => goods('list').filter((m) => m.ends > Date.now()), own: () => goods('own'),   // own: with who wants each item, for its seller only
+    get: (id) => MARKET.list().find((m) => m.id === id) || null,
+    // id: '' for a new item. d: { item, price, start, days, ign, dc } and, for a picture, big and small (made small enough already), w, h. Answers '' or a sentence
+    put: async (id, d) => {
+      const nm = () => 'm-' + gname().slice(2), full = (r) => (r.bad === OFF || r.bad === SIGN || r.bad === ASBAD ? r.bad : 'That picture could not be saved. Try another one, or leave it out.');
+      let big = '', small = ''; const old = id && d.big ? (((snap.market || {}).own) || []).find((m) => m.id === id) : null;
+      if (d.big && d.small) {
+        const a = await upload(nm(), d.big); if (a.bad) return full(a);
+        const b = await upload(nm(), d.small); if (b.bad) { unload(a.url); return full(b); }
+        big = pathOf(a.url); small = pathOf(b.url);
+      }
+      const bad = await change('market_put', { p_id: id || '', p_item: d.item, p_price: d.price, p_start: d.start || 0, p_days: d.days, p_ign: d.ign, p_dc: d.dc || '', p_big: big, p_small: small, p_w: d.w || 0, p_h: d.h || 0 });
+      if (bad) { if (big) { unload(PICS + big); unload(PICS + small); } } else if (old && old.big) { unload(PICS + old.big); unload(PICS + old.small); }
+      return bad;
+    },
+    offer: (id, kind, amount, ign, dc) => change('market_offer', { p_id: id, p_kind: kind, p_amount: amount, p_ign: ign, p_dc: dc || '' }),   // kind: 'buy' or 'bid'
+    unoffer: (oid) => change('market_unoffer', { p_id: oid }),
+    // sold, or taken off: it leaves the Market, then its two picture files leave the storage
+    sold: (id) => away('market_sold', id), off: (id) => away('market_off', id),
+  };
+  const away = async (fn, id) => { const k = snap.market || {}, m = [...(k.own || []), ...(k.list || [])].find((x) => x.id === id), bad = await change(fn, { p_id: id }); if (!bad && m && m.big) { unload(PICS + m.big); unload(PICS + m.small); } return bad; };
+
   const CHAT = {
     list: () => snap.chat.map((m) => ({ ...m, guild: find(m.from) })),
     say: (text) => change('chat_say', { p_text: text }),
     drop: (cid) => change('chat_drop', { p_cid: cid }),
   };
-  return { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS };
+  return { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS, MARKET };
 })();

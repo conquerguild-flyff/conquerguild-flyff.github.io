@@ -1074,6 +1074,8 @@ STORE.ready.then(function () {
     war_link: (d, n) => `${d.title} on ${WAR.date(d.at)} now counts for ${tname(n.team)} on the rankings.`,
     post: (d) => `News from ${d.name}: ${d.title}`,
     comment: (d) => `${d.name} commented on your post: ${d.title}`,
+    mk_buy: (d) => `${d.name} wants to buy your ${d.item} for ${Number(d.n).toLocaleString('en-US')} Penya.`,
+    mk_bid: (d) => `${d.name} bid ${Number(d.n).toLocaleString('en-US')} Penya on your ${d.item}.`,
     in: (d) => `${d.name} accepted you. Welcome to the guild!`,
     no: (d) => `${d.name} did not accept your application this time.`,
     out: (d) => `You are no longer on the member list of ${d.name}.`,
@@ -1097,6 +1099,7 @@ STORE.ready.then(function () {
       case 'comment': return d.g === 'conquer' ? `events#p-${n.ref}` : `${GUILD.url(d.g, 'news')}#p-${n.ref}`;   // (its team is the writer's own: u:...)
       case 'in': return T ? T('members', { m: n.ref }) : `members?m=${n.ref}`;
       case 'no': case 'out': return 'apply';
+      case 'mk_buy': case 'mk_bid': return `my-listings#m-${d.l}`;
       case 'officer': return T ? T('apply') : 'leader';
       case 'officer_off': return T ? T() : 'members';
       default: return home ? './' : G(); // guild_ok, guild_no, full_yes, full_no
