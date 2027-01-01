@@ -804,7 +804,8 @@ html.look main, html.look footer { visibility: hidden; }
 .tways h3 { font-size: 32px; }
 .tways .chips button { background: var(--edge); }
 .tways .chips button.on { background: var(--orchid); }
-.tways .soon { opacity: 0.75; }
+.qr { width: 230px; max-width: 100%; height: auto; background: #fff; }
+.qrs .hint { color: var(--haze); font-size: 15px; }
 .tways .cta:disabled { background: var(--edge); color: var(--haze); cursor: not-allowed; }
 .tways .cta:disabled::before { display: none; }
 .tsend { overflow-wrap: anywhere; }

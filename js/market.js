@@ -99,7 +99,7 @@ STORE.ready.then(() => {
   };
 
   /* After a sale: a tip for the guild, only if they want (Alfred: "they wont feel forced to donate", "they have choice in game currency or
-     real money, leave the real money as placeholder for now"). Asked once a sale. The site can not see a tip, so it keeps nothing about it. */
+     real money"; the GCash QR since 1 January 2027, a donation only: the game forbids trading items or Penya for money). Asked once a sale. The site can not see a tip, so it keeps nothing about it. */
   // the same from the Donate button (1 January 2027), without an item: plain amounts in place of a part of the price
   const GIVE = 'AGOODSV42'; // the character that receives the Penya (Alfred, 1 January 2027: not our leader's own name)
   const tip = (item, price) => {
@@ -107,7 +107,7 @@ STORE.ready.then(() => {
     show(item ? 'Sold!' : 'Donate', `<div class="mtip"><p class="lead2"${pop ? '' : ' hidden'}>${item ? `${esc(item)} is off the Market. Want to leave a tip for this site? It is up to you: selling here is free either way.` : 'Want to support this site? Any amount is welcome, and it is up to you: everything here is free either way.'}</p>`
       + `<div class="tways"><section><h3 class="tall">${item ? 'Tip' : 'Donate'} in Penya</h3><p class="tto">Mail it in the game to <b>${GIVE}</b>. ${copyBtn(GIVE, 'the name')}</p><div class="chips" role="group" aria-label="How much">${ways.map(([v, t]) => `<button type="button" aria-pressed="false" data-tip="${v}">${t}</button>`).join('')}<button type="button" aria-pressed="false" data-tip="own">My own amount</button></div>`
       + `<div data-own hidden>${money('mk-o', 'Amount', 0, 'In Penya. You can type 5m.')}</div><p class="tsend" role="status" hidden></p></section>`
-      + `<section class="soon"><h3 class="tall">${item ? 'Tip' : 'Donate'} with real money</h3><p>This is not open yet.</p><button class="cta small" type="button" disabled>Coming soon</button></section></div>`
+      + `<section class="qrs"><h3 class="tall">${item ? 'Tip' : 'Donate'} with GCash</h3><p>Scan this with GCash, or with a bank app that reads QR Ph codes.</p><img class="qr" src="img/donate-qr.png" width="500" height="500" alt="GCash QR code for donations"><a class="textlink" href="img/donate-qr.png" download="donate-qr.png">Save the QR code</a><p class="hint">On your phone? Save it, then upload it in GCash under QR. This is a donation for the website only. You do not get items, Penya or anything else for it.</p></section></div>`
       + `<button class="cta bone" type="button" data-done${pop ? '' : ' hidden'}>No thanks</button></div>`, item ? '[data-sell]' : '[data-give]');
     const send = $('.tsend', box), tell = (n) => { send.hidden = !n; $('[data-done]', box).textContent = n ? 'Close' : 'No thanks'; if (n) send.innerHTML = `Thank you! In the game, mail <b>${num(n)} Penya</b> to <b>${GIVE}</b>.`; };
     $('.mtip', box).addEventListener('click', (e) => {
