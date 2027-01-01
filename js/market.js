@@ -99,13 +99,15 @@ STORE.ready.then(() => {
 
   /* After a sale: a tip for the guild, only if they want (Alfred: "they wont feel forced to donate", "they have choice in game currency or
      real money, leave the real money as placeholder for now"). Asked once a sale. The site can not see a tip, so it keeps nothing about it. */
+  // the same from the Donate button (1 January 2027), without an item: plain amounts in place of a part of the price
   const tip = (item, price) => {
     const boss = TEAM.list().find((p) => p.role === 'leader'), to = boss ? boss.name : '';
-    show('Sold!', `<div class="mtip"><p class="lead2">${esc(item)} is off the Market. Want to tip the guild? It is up to you: selling here is free either way.</p>`
-      + `<div class="tways"><section><h3 class="tall">Tip in Penya</h3><div class="chips" role="group" aria-label="How much">${[1, 2].map((p) => `<button type="button" aria-pressed="false" data-tip="${Math.max(1, Math.round((price * p) / 100))}">${p}%</button>`).join('')}<button type="button" aria-pressed="false" data-tip="own">My own amount</button></div>`
+    const ways = item ? [1, 2].map((p) => [Math.max(1, Math.round((price * p) / 100)), p + '%']) : [[1e6, '1m'], [5e6, '5m'], [10e6, '10m']];
+    show(item ? 'Sold!' : 'Donate', `<div class="mtip"><p class="lead2">${item ? `${esc(item)} is off the Market. Want to tip the guild? It is up to you: selling here is free either way.` : 'Want to help CONQUER keep this site running? Any amount is welcome, and it is up to you: everything here is free either way.'}</p>`
+      + `<div class="tways"><section><h3 class="tall">${item ? 'Tip' : 'Donate'} in Penya</h3><div class="chips" role="group" aria-label="How much">${ways.map(([v, t]) => `<button type="button" aria-pressed="false" data-tip="${v}">${t}</button>`).join('')}<button type="button" aria-pressed="false" data-tip="own">My own amount</button></div>`
       + `<div data-own hidden>${money('mk-o', 'Amount', 0, 'In Penya. You can type 5m.')}</div><p class="tsend" role="status" hidden></p></section>`
-      + '<section class="soon"><h3 class="tall">Tip with real money</h3><p>This is not open yet.</p><button class="cta small" type="button" disabled>Coming soon</button></section></div>'
-      + '<button class="cta bone" type="button" data-done>No thanks</button></div>', '[data-sell]');
+      + `<section class="soon"><h3 class="tall">${item ? 'Tip' : 'Donate'} with real money</h3><p>This is not open yet.</p><button class="cta small" type="button" disabled>Coming soon</button></section></div>`
+      + '<button class="cta bone" type="button" data-done>No thanks</button></div>', item ? '[data-sell]' : '[data-give]');
     const send = $('.tsend', box), tell = (n) => { send.hidden = !n; $('[data-done]', box).textContent = n ? 'Close' : 'No thanks'; if (n) send.innerHTML = `Thank you! In the game, send <b>${num(n)} Penya</b> to ${to ? `<b>${esc(to)}</b>, CONQUER's leader. ${copyBtn(to, 'the name')}` : "CONQUER's leader."}`; };
     $('.mtip', box).addEventListener('click', (e) => {
       const b = e.target.closest('[data-tip]'); if (b) { $$('[data-tip]', box).forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); const own = b.dataset.tip === 'own'; $('[data-own]', box).hidden = !own; tell(own ? amount($('#mk-o', box).value) : +b.dataset.tip); if (own) $('#mk-o', box).focus(); }
@@ -121,7 +123,7 @@ STORE.ready.then(() => {
     if (t) busy(t, async () => { const bad = await MARKET.unoffer(t.dataset.undo); if (bad) toast(bad, true); else { popClose(pop); toast('Taken back.'); } });
     if (o) { if (!o.dataset.sure) { o.dataset.sure = '1'; o.textContent = 'Press again to take it off for everyone'; return; } busy(o, async () => { const bad = await MARKET.off(o.dataset.off); if (bad) toast(bad, true); else { popClose(pop); toast('The item is off the Market.'); } }); }
   });
-  root.addEventListener('click', (e) => { if (e.target.closest('[data-sell]')) sell(''); });
+  root.addEventListener('click', (e) => { if (e.target.closest('[data-sell]')) sell(''); if (e.target.closest('[data-give]')) tip('', 0); });
 
   /* ───────── the Market: everything for sale ───────── */
   if (page === 'market') {
