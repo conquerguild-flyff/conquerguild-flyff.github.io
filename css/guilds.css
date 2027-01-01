@@ -792,6 +792,8 @@ html.look main, html.look footer { visibility: hidden; }
 .mbadge { display: inline-block; padding: 2px 12px 2px 11px; font-size: 14px; font-weight: 700; line-height: 1.45; background: var(--orchid); color: var(--ink); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 .mby .mbadge { color: var(--ink); }
 .mfb { padding: 8px 18px 0; }
+.mdesc { margin: 10px 18px 0; color: #ddd3ee; line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } /* the whole of it: in the item's pop-up */
+.mabout { margin: 6px 0 18px; color: #ddd3ee; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 .opt { font-weight: 500; color: var(--haze); }
 .mcopy { margin-left: 6px; padding: 2px 10px; font-size: 14px; font-weight: 600; background: var(--edge); color: var(--pale); }
 .mcopy:hover { background: var(--violet); }

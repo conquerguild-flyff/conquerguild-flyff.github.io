@@ -452,7 +452,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS, MARKET } = (() =
     merchant: (on) => change('merchant_set', { p_on: !!on }),
     list: () => goods('list').filter((m) => m.ends > Date.now()), own: () => goods('own'),   // own: with who wants each item, for its seller only
     get: (id) => MARKET.list().find((m) => m.id === id) || null,
-    // id: '' for a new item. d: { item, price, start, days, ign, dc, fb } and, for a picture, big and small (made small enough already), w, h. Answers '' or a sentence
+    // id: '' for a new item. d: { item, price, start, days, ign, dc, fb, about } and, for a picture, big and small (made small enough already), w, h. Answers '' or a sentence
     put: async (id, d) => {
       const nm = () => 'm-' + gname().slice(2), full = (r) => (r.bad === OFF || r.bad === SIGN || r.bad === ASBAD ? r.bad : 'That picture could not be saved. Try another one, or leave it out.');
       let big = '', small = ''; const old = id && d.big ? (((snap.market || {}).own) || []).find((m) => m.id === id) : null;
@@ -461,7 +461,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS, MARKET } = (() =
         const b = await upload(nm(), d.small); if (b.bad) { unload(a.url); return full(b); }
         big = pathOf(a.url); small = pathOf(b.url);
       }
-      const bad = await change('market_put', { p_id: id || '', p_item: d.item, p_price: d.price, p_start: d.start || 0, p_days: d.days, p_ign: d.ign, p_dc: d.dc || '', p_fb: d.fb || '', p_big: big, p_small: small, p_w: d.w || 0, p_h: d.h || 0 });
+      const bad = await change('market_put', { p_id: id || '', p_item: d.item, p_price: d.price, p_start: d.start || 0, p_days: d.days, p_ign: d.ign, p_dc: d.dc || '', p_fb: d.fb || '', p_about: d.about || '', p_big: big, p_small: small, p_w: d.w || 0, p_h: d.h || 0 });
       if (bad) { if (big) { unload(PICS + big); unload(PICS + small); } } else if (old && old.big) { unload(PICS + old.big); unload(PICS + old.small); }
       return bad;
     },
