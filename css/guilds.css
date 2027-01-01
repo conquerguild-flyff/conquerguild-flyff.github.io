@@ -817,6 +817,7 @@ html.look main, html.look footer { visibility: hidden; }
 .mcopy.on { background: #1fae6e; color: var(--ink); }
 .mown { padding: 12px 16px; margin-bottom: 16px; background: var(--ink); border-left: 6px solid var(--orchid); font-weight: 600; }
 /* ratings of sellers (1 January 2027) */
+.mdis { padding: 18px var(--pad) 0; color: #ddd3ee; } .mdis b, .mdisr b { color: var(--orchid); } .mview dl .mdisr { display: block; } .mview dl .mdisr dd { text-align: left; font-size: 15px; font-weight: 400; color: #ddd3ee; }
 .vb { display: inline-block; padding: 1px 8px; margin: 0 4px; background: var(--edge); color: var(--pale); font-size: 13px; font-weight: 600; }
 .st { width: 18px; height: 18px; fill: var(--edge); vertical-align: -3px; } .st.on { fill: #ffc94d; }
 .score b { margin: 0 2px 0 6px; } .score.none0 { color: var(--haze); } .mrate { padding: 6px 18px 0; } .stars { display: inline-flex; gap: 3px; }
