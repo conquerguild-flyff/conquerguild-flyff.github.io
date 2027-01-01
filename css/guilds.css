@@ -729,6 +729,12 @@ html.look main, html.look footer { visibility: hidden; }
 .mtabs a:hover { background: var(--edge); color: var(--pale); }
 .mtabs a.on { background: var(--violet); color: #fff; }
 .mtabs a:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--orchid); }
+.mfree { display: flex; align-items: center; justify-content: space-between; gap: 20px 40px; padding: 26px var(--pad) 24px; background: var(--deep); border-left: 8px solid var(--orchid); }
+.mfree[hidden] { display: none; }
+.mfree h2 { font-size: clamp(34px, 3.4vw, 48px); line-height: 0.9; }
+.mfree p { margin-top: 10px; max-width: 60ch; color: #ddd3ee; }
+.mfree .ways { display: flex; align-items: center; gap: 14px 24px; flex: none; }
+.mfree .cta { margin-top: 0; }
 .mfind { display: flex; align-items: center; gap: 14px; padding: 12px var(--pad); border-top: 1px solid var(--edge); border-bottom: 1px solid var(--edge); }
 .mfind b { margin-right: auto; font-size: 18px; }
 .mfind label { color: var(--haze); white-space: nowrap; }
@@ -810,6 +816,8 @@ html.look main, html.look footer { visibility: hidden; }
 @media (max-width: 1000px) { .mrow { grid-template-columns: 132px minmax(0, 1fr); } .mract { grid-column: 1 / -1; justify-content: flex-start; } .mfind { flex-wrap: wrap; } }
 @media (max-width: 767px) {
   .mtabs a { flex: 1; text-align: center; padding: 14px 10px 12px; font-size: 23px; }
+  .mfree { display: block; padding-top: 22px; }
+  .mfree .ways { flex-wrap: wrap; margin-top: 18px; }
   .mfind { gap: 10px; }
   .mfind b { width: 100%; }
   .mfind select { width: auto; flex: 1; min-width: 0; }

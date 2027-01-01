@@ -1,6 +1,9 @@
 // The Market (31 December 2026, Alfred: "I just want people to use one marketplace system"): what players sell in the game, and My listings.
 // Runs after pages.js, on market.html and my-listings.html only. The site brings a seller and a buyer together; the trade itself happens
 // in the game. The database decides who may do what (db/schema.sql, THE MARKET); this file only shows it and asks.
+// "No guild needed" (1 January 2027, Alfred: "some sellers and merchants dont have a guild"): only for who is not signed in. Hidden before the first
+// answer for a device that is signed in, so it does not blink there.
+{ const free = document.querySelector('.mfree'); try { if (free && localStorage.getItem('conquer-session')) free.hidden = true; } catch { /* it shows until the answer is in */ } }
 STORE.ready.then(() => {
   const esc = WAR.esc, { busy, toast, crest, tint } = UI, DAY = 864e5, page = document.body.dataset.page;
   const root = $('.mk'), pop = $('#mk'), box = $('.mkb', pop); if (!root) return;
@@ -118,7 +121,8 @@ STORE.ready.then(() => {
     const grid = $('.mgrid', root), sort = $('#mk-sort', root), find = $('#mk-q', root), cnt = $('[data-n]', root), az = (k) => (a, b) => a[k].localeCompare(b[k], 'en', { numeric: true, sensitivity: 'base' });
     const SORT = { new: (a, b) => b.at - a.at, az: az('item'), za: (a, b) => az('item')(b, a), seller: az('by'), low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price };
     let sig = '';
-    const draw = () => {
+    const free = $('.mfree', root), draw = () => {
+      if (free) free.hidden = !!ME.user();
       const all = MARKET.list(), w = find.value.trim().toLowerCase(), l = all.filter((m) => !w || `${m.item} ${m.by}`.toLowerCase().includes(w)).sort(SORT[sort.value] || SORT.new);
       cnt.textContent = all.length === 1 ? '1 item for sale' : `${all.length} items for sale`;
       const h = l.map((m) => { const bid = m.start > 0 && Math.max(m.start, m.top ? m.top + 1 : 0) < m.price;
