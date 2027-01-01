@@ -6,7 +6,7 @@
 { const free = document.querySelector('.mfree'); try { if (free && localStorage.getItem('conquer-session')) free.hidden = true; } catch { /* it shows until the answer is in */ } }
 STORE.ready.then(() => {
   const esc = WAR.esc, { busy, toast, crest, tint } = UI, DAY = 864e5, page = document.body.dataset.page;
-  const root = $('.mk'), pop = $('#mk'), box = $('.mkb', pop); if (!root) return;
+  const root = $('.mk'), pop = $('#mk'), box = root && (pop ? $('.mkb', pop) : $('.give', root)); if (!root) return; // the Support us page has no pop-up: its choices stand on the page
   const num = (n) => Number(n || 0).toLocaleString('en-US');
   const penya = (n) => `${num(n)} <small>Penya</small>`;
   // what people type in the game's chat works too: 340m, 1.5b, 340,000,000. Nothing it can read: 0
@@ -26,6 +26,7 @@ STORE.ready.then(() => {
 
   /* ───────── the pop-up: an item, the sell form, or the thank-you after a sale ───────── */
   const show = (title, html, back) => {
+    if (!pop) { box.innerHTML = html; return; }
     $('#mk-t', pop).textContent = title; box.innerHTML = html; if (back) pop.dataset.back = back;
     if (!pop.classList.contains('on')) popOpen(pop); $('.pop', pop).scrollTop = 0;
   };
@@ -103,11 +104,11 @@ STORE.ready.then(() => {
   const tip = (item, price) => {
     const boss = TEAM.list().find((p) => p.role === 'leader'), to = boss ? boss.name : '';
     const ways = item ? [1, 2].map((p) => [Math.max(1, Math.round((price * p) / 100)), p + '%']) : [[1e6, '1m'], [5e6, '5m'], [10e6, '10m']];
-    show(item ? 'Sold!' : 'Donate', `<div class="mtip"><p class="lead2">${item ? `${esc(item)} is off the Market. Want to tip the guild? It is up to you: selling here is free either way.` : 'Want to help CONQUER keep this site running? Any amount is welcome, and it is up to you: everything here is free either way.'}</p>`
+    show(item ? 'Sold!' : 'Donate', `<div class="mtip"><p class="lead2"${pop ? '' : ' hidden'}>${item ? `${esc(item)} is off the Market. Want to tip the guild? It is up to you: selling here is free either way.` : 'Want to help CONQUER keep this site running? Any amount is welcome, and it is up to you: everything here is free either way.'}</p>`
       + `<div class="tways"><section><h3 class="tall">${item ? 'Tip' : 'Donate'} in Penya</h3><div class="chips" role="group" aria-label="How much">${ways.map(([v, t]) => `<button type="button" aria-pressed="false" data-tip="${v}">${t}</button>`).join('')}<button type="button" aria-pressed="false" data-tip="own">My own amount</button></div>`
       + `<div data-own hidden>${money('mk-o', 'Amount', 0, 'In Penya. You can type 5m.')}</div><p class="tsend" role="status" hidden></p></section>`
       + `<section class="soon"><h3 class="tall">${item ? 'Tip' : 'Donate'} with real money</h3><p>This is not open yet.</p><button class="cta small" type="button" disabled>Coming soon</button></section></div>`
-      + '<button class="cta bone" type="button" data-done>No thanks</button></div>', item ? '[data-sell]' : '[data-give]');
+      + `<button class="cta bone" type="button" data-done${pop ? '' : ' hidden'}>No thanks</button></div>`, item ? '[data-sell]' : '[data-give]');
     const send = $('.tsend', box), tell = (n) => { send.hidden = !n; $('[data-done]', box).textContent = n ? 'Close' : 'No thanks'; if (n) send.innerHTML = `Thank you! In the game, send <b>${num(n)} Penya</b> to ${to ? `<b>${esc(to)}</b>, CONQUER's leader. ${copyBtn(to, 'the name')}` : "CONQUER's leader."}`; };
     $('.mtip', box).addEventListener('click', (e) => {
       const b = e.target.closest('[data-tip]'); if (b) { $$('[data-tip]', box).forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); const own = b.dataset.tip === 'own'; $('[data-own]', box).hidden = !own; tell(own ? amount($('#mk-o', box).value) : +b.dataset.tip); if (own) $('#mk-o', box).focus(); }
@@ -124,6 +125,11 @@ STORE.ready.then(() => {
     if (o) { if (!o.dataset.sure) { o.dataset.sure = '1'; o.textContent = 'Press again to take it off for everyone'; return; } busy(o, async () => { const bad = await MARKET.off(o.dataset.off); if (bad) toast(bad, true); else { popClose(pop); toast('The item is off the Market.'); } }); }
   });
   root.addEventListener('click', (e) => { if (e.target.closest('[data-sell]')) sell(''); if (e.target.closest('[data-give]')) tip('', 0); });
+
+  if (page === 'support') { // drawn again only when our leader's name changes, so a choice somebody made stays
+    let was = null; const draw = () => { const p = TEAM.list().find((x) => x.role === 'leader'), n = p ? p.name : ''; if (n !== was) { was = n; tip('', 0); } };
+    draw(); document.addEventListener('store', draw);
+  }
 
   /* ───────── the Market: everything for sale ───────── */
   if (page === 'market') {
