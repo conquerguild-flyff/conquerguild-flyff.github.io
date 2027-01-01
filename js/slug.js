@@ -13,7 +13,7 @@
   Object.assign(LOOK, { Æ: 'ae', æ: 'ae', Œ: 'oe', œ: 'oe', ß: 'ss', Þ: 'th', þ: 'th' });
   // the pages and folders of the site (and CONQUER itself): a guild's address never takes their place
   const TAKEN = ['index', 'members', 'guilds', 'guild', 'events', 'gallery', 'guides', 'guide-classes', 'guide-jobs', 'guide-dungeons', 'war', 'rankings', 'match', 'leader',
-    'apply', 'add-guild', 'market', 'my-listings', 'support', '404', 'css', 'js', 'img', 'fonts', 'logo', 'sitemap', 'robots', 'llms', 'site', 'apple-touch-icon', 'favicon', 'guild-pages', 'conquer'];
+    'apply', 'add-guild', 'market', 'my-listings', 'support', 'sponsors', '404', 'css', 'js', 'img', 'fonts', 'logo', 'sitemap', 'robots', 'llms', 'site', 'apple-touch-icon', 'favicon', 'guild-pages', 'conquer'];
   // a name of single letters with spaces between them is one word: I C Ø N -> icon, not i-c-o-n
   const base = (name) => { const s = [...String(name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')].map((c) => (LOOK[c] !== undefined ? LOOK[c] : c)).join('')
     .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').replace(/-+$/, ''); return (/^[a-z0-9](-[a-z0-9])+$/.test(s) ? s.replace(/-/g, '') : s).slice(0, 40).replace(/-+$/, ''); };

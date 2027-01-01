@@ -37,7 +37,9 @@ Hugot means a player pulled in from outside the guild for one war. Each side can
 
 - [Market](https://conquerguild-flyff.github.io/market): Players from every guild sell their Flyff Universe items here. Each item shows the price in Penya, the highest bid, how long it stays up and the in-game name of the seller. Selling is free and no guild is needed, only a free account. The trade itself happens in the game.
 
-- [Support us](https://conquerguild-flyff.github.io/support): Players who want to help the further development of this site can donate Penya in the game, or with GCash. A donation is for the website only and gives no items or Penya. It is never required.
+- [Support us](https://conquerguild-flyff.github.io/support): Players who want to help the further development of this site can send Penya in the game, or use GCash. It supports the website only and gives no items or Penya. It is never required.
+
+- [Sponsors](https://conquerguild-flyff.github.io/sponsors): The players and guilds who support this site. Anyone who sent support can ask to have their name here.
 
 ## Guides for new players
 

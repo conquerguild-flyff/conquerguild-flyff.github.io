@@ -1076,6 +1076,9 @@ STORE.ready.then(function () {
     comment: (d) => `${d.name} commented on your post: ${d.title}`,
     mk_buy: (d) => `${d.name} wants to buy your ${d.item} for ${Number(d.n).toLocaleString('en-US')} Penya.`,
     mk_bid: (d) => `${d.name} bid ${Number(d.n).toLocaleString('en-US')} Penya on your ${d.item}.`,
+    sponsor: (d) => `${d.name} says they sent support (${d.via === 'gcash' ? 'GCash' : 'Penya'}). Check it, then answer.`,
+    sponsor_yes: () => 'Thank you for your support! Your name is on the Sponsors page.',
+    sponsor_no: () => 'We could not find your support yet. Check it, then send it again on the Support us page.',
     in: (d) => `${d.name} accepted you. Welcome to the guild!`,
     no: (d) => `${d.name} did not accept your application this time.`,
     out: (d) => `You are no longer on the member list of ${d.name}.`,
@@ -1100,6 +1103,8 @@ STORE.ready.then(function () {
       case 'in': return T ? T('members', { m: n.ref }) : `members?m=${n.ref}`;
       case 'no': case 'out': return 'apply';
       case 'mk_buy': case 'mk_bid': return `my-listings#m-${d.l}`;
+      case 'sponsor': case 'sponsor_yes': return 'sponsors';
+      case 'sponsor_no': return 'support#sponsor';
       case 'officer': return T ? T('apply') : 'leader';
       case 'officer_off': return T ? T() : 'members';
       default: return home ? './' : G(); // guild_ok, guild_no, full_yes, full_no

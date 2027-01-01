@@ -5,7 +5,7 @@
 //   * it sends every change to the server, which decides whether that person may make it.
 // Every change is a promise for '' when it worked, or for a sentence to show when it did not.
 // Loaded before every other script, so the first answer is already on its way while the rest loads.
-const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS, MARKET } = (() => {
+const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS, MARKET, SPONSOR } = (() => {
   const API = 'https://opegmfknzprpukrltjjd.supabase.co';
   // the site's public key: it opens nothing by itself, the database checks every request against the signed-in person
   const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9wZWdtZmtuenBycHVrcmx0ampkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MjkxNzMsImV4cCI6MjExMzEwNTE3M30.ZCSOOMnM5ds9-tYiM7wC5aywWfhS6aCkLjsJcHlQnQQ';
@@ -90,9 +90,9 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS, MARKET } = (() =
   /* ───────── the copy this visitor may see ───────── */
   // on a guild's page its long lists come along; on our News and events page the comments under our posts ('conquer', 20 December 2026)
   // (a guild's own page, /sirius, says which guild it is in data-g: 21 December 2026)
-  const GID = document.body.dataset.g || (/\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : /\/events(\.html)?$/.test(location.pathname) ? 'conquer' : /\/(market|my-listings)(\.html)?$/.test(location.pathname) ? 'market' : null); // the Market comes along on its own two pages only
+  const GID = document.body.dataset.g || (/\/guild(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('g') || null : /\/events(\.html)?$/.test(location.pathname) ? 'conquer' : /\/(market|my-listings)(\.html)?$/.test(location.pathname) ? 'market' : /\/(support|sponsors)(\.html)?$/.test(location.pathname) ? 'sponsors' : null); // the Market comes along on its own two pages only
   const WID = /\/match(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('w') || null : null; // on a war's page the line-ups of an older war come along
-  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [], card: null, notes: [], news: [], market: null });
+  const blank = () => ({ me: 'visitor', lead: false, rev: -1, user: null, guilds: [], wars: [], past: [], table: [], chat: [], players: [], gallery: [], card: null, notes: [], news: [], market: null, sponsors: null });
   const sigOf = (s) => JSON.stringify({ ...s, now: 0 });
   let snap = blank(), fresh = false, cur = null, next = null;
   // notes marked read on this device: id -> { at: the note's time, done: when the server had it (Infinity until then). An answer that
@@ -472,10 +472,17 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS, MARKET } = (() =
   };
   const away = async (fn, id) => { const k = snap.market || {}, m = [...(k.own || []), ...(k.list || [])].find((x) => x.id === id), bad = await change(fn, { p_id: id }); if (!bad && m && m.big) { unload(PICS + m.big); unload(PICS + m.small); } return bad; };
 
+  /* ───────── sponsors (1 January 2027): js/sponsors.js shows them ───────── */
+  const SPONSOR = {
+    list: () => (snap.sponsors || {}).list || [], asks: () => (snap.sponsors || {}).asks || [], mine: () => (snap.sponsors || {}).mine || null,   // asks: for our leader and officers only
+    ask: (name, via, msg) => change('sponsor_ask', { p_name: name, p_via: via, p_msg: msg || '' }),   // via: 'penya' or 'gcash'
+    yes: (id) => change('sponsor_yes', { p_id: id }), off: (id) => change('sponsor_off', { p_id: id }),
+  };
+
   const CHAT = {
     list: () => snap.chat.map((m) => ({ ...m, guild: find(m.from) })),
     say: (text) => change('chat_say', { p_text: text }),
     drop: (cid) => change('chat_drop', { p_cid: cid }),
   };
-  return { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS, MARKET };
+  return { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS, MARKET, SPONSOR };
 })();
