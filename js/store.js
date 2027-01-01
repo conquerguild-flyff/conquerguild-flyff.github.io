@@ -53,7 +53,7 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS, MARKET, SPONSOR 
   // the developer (Alfred, 20 December 2026) may look at the site as another person sees it, in this tab only: { id } ('' = a visitor
   // who is not signed in), or null. Only the database decides whether they may (public.snapshot_as); while it is on, nothing is sent
   let AS = null; try { const a = JSON.parse(sessionStorage.getItem(AKEY)); AS = a && typeof a.id === 'string' && ses ? a : null; if (!AS) sessionStorage.removeItem(AKEY); } catch { AS = null; }
-  const LOOK = new Set(['snapshot_as', 'rev', 'dev_people']); // what may still be asked while looking as someone else: reading only
+  const LOOK = new Set(['snapshot_as', 'rev', 'dev_people', 'market_ratings']); // what may still be asked while looking as someone else: reading only
   const token = async () => { if (ses && ses.until - Date.now() < 90e3) await renew(); return ses ? ses.access_token : ''; };
 
   /* ───────── talking to the database ───────── */
@@ -466,11 +466,15 @@ const { STORE, WAR, GUILD, CHAT, TEAM, ME, GALLERY, NOTE, NEWS, MARKET, SPONSOR 
       return bad;
     },
     offer: (id, kind, amount, ign, dc) => change('market_offer', { p_id: id, p_kind: kind, p_amount: amount, p_ign: ign, p_dc: dc || '' }),   // kind: 'buy' or 'bid'
+    // ratings (1 January 2027): only the one the seller sold to rates, one for each sale. rate: the signed-in person's own stars. bought: what they may rate
+    rate: () => (snap.market || {}).rate || { avg: 0, n: 0 }, bought: () => (snap.market || {}).bought || [],
+    give: (id, stars, text) => change('market_rate', { p_id: id, p_stars: stars, p_text: text || '' }), ungive: (id) => change('market_unrate', { p_id: id }),
+    ratings: async (id) => { const r = await rpc('market_ratings', { p_id: id || '' }); return Array.isArray(r.v) ? r.v : null; },   // the seller of this item, newest first; null: could not be read
     unoffer: (oid) => change('market_unoffer', { p_id: oid }),
     // sold, or taken off: it leaves the Market, then its two picture files leave the storage
-    sold: (id) => away('market_sold', id), off: (id) => away('market_off', id),
+    sold: (id, offer) => away('market_sold', id, { p_offer: offer || '' }), off: (id) => away('market_off', id),
   };
-  const away = async (fn, id) => { const k = snap.market || {}, m = [...(k.own || []), ...(k.list || [])].find((x) => x.id === id), bad = await change(fn, { p_id: id }); if (!bad && m && m.big) { unload(PICS + m.big); unload(PICS + m.small); } return bad; };
+  const away = async (fn, id, more) => { const k = snap.market || {}, m = [...(k.own || []), ...(k.list || [])].find((x) => x.id === id), bad = await change(fn, { p_id: id, ...more }); if (!bad && m && m.big) { unload(PICS + m.big); unload(PICS + m.small); } return bad; };
 
   /* ───────── sponsors (1 January 2027): js/sponsors.js shows them ───────── */
   const SPONSOR = {

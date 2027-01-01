@@ -816,6 +816,16 @@ html.look main, html.look footer { visibility: hidden; }
 .mcopy:hover { background: var(--violet); }
 .mcopy.on { background: #1fae6e; color: var(--ink); }
 .mown { padding: 12px 16px; margin-bottom: 16px; background: var(--ink); border-left: 6px solid var(--orchid); font-weight: 600; }
+/* ratings of sellers (1 January 2027) */
+.vb { display: inline-block; padding: 1px 8px; margin: 0 4px; background: var(--edge); color: var(--pale); font-size: 13px; font-weight: 600; }
+.st { width: 18px; height: 18px; fill: var(--edge); vertical-align: -3px; } .st.on { fill: #ffc94d; }
+.score b { margin: 0 2px 0 6px; } .score.none0 { color: var(--haze); } .mrate { padding: 6px 18px 0; } .stars { display: inline-flex; gap: 3px; }
+.mrevs { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--edge); } .mrevs h3 { font-size: 30px; } .mrevs ul { display: grid; gap: 10px; margin-top: 14px; }
+.mrevs li { padding: 14px 16px; background: var(--ink); overflow-wrap: anywhere; } .rv1 { margin-top: 6px; color: var(--haze); font-size: 15px; } .rv1 b { color: var(--pale); } .rv2 { margin-top: 6px; line-height: 1.45; } .mrevs .textlink { margin-top: 8px; }
+.mstars { display: flex; gap: 4px; } .mstars button { padding: 6px; background: none; cursor: pointer; line-height: 0; } .mstars .st { width: 38px; height: 38px; } .mstars .on .st { fill: #ffc94d; } .mstars button:focus-visible { outline: 3px solid var(--orchid); }
+.mwho ul { display: grid; gap: 10px; margin: 20px 0; } .mwho li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; } .mwho .cta { margin: 0; max-width: 100%; overflow-wrap: anywhere; } .mwho span { color: var(--haze); }
+.mbuy { display: grid; gap: 12px; padding: calc(20 * var(--u)) var(--pad) 0; } .mbuy[hidden] { display: none; } .mbuy h2 { font-size: 36px; margin-top: 8px; }
+.bought { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 22px; background: var(--deep); border-left: 8px solid var(--orchid); } .bought > div { min-width: 0; } .bought h3 { font-size: 30px; line-height: 0.95; overflow-wrap: anywhere; } .bought p { margin-top: 6px; color: var(--haze); overflow-wrap: anywhere; }
 .mstaff { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--edge); font-size: 15px; color: var(--haze); }
 .mprev { width: 120px; height: 90px; object-fit: contain; background: #12071f; margin-top: 10px; }
 .tways { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin: 22px 0; }
@@ -862,7 +872,7 @@ html.look main, html.look footer { visibility: hidden; }
   .mpic { aspect-ratio: 16 / 10; }
   .mrow { grid-template-columns: 84px minmax(0, 1fr); padding: 14px; gap: 12px 14px; }
   .mthumb { width: 84px; height: 84px; }
-  .moff li { grid-template-columns: minmax(0, 1fr) auto; padding: 12px; }
+  .moff li { grid-template-columns: minmax(0, 1fr) auto; padding: 12px; } .moff .mo1 { grid-column: 1 / -1; } .moff li > .textlink { justify-self: start; }
 }
 /* a short phone: ten lines and the account under them, clear of the logo */
 @media (max-width: 767px) and (max-height: 740px) { .sheet { padding-bottom: 14px; } .sheet:not(.gnav) > a { font-size: 6vh; } @supports (height: 1svh) { .sheet:not(.gnav) > a { font-size: 6svh; } } .sheet .acct { margin-top: 12px; } }
