@@ -18,7 +18,10 @@ STORE.ready.then(() => {
   const left = (m) => { const ms = m.ends - Date.now(); if (ms <= 0) return 'Ended'; const h = Math.ceil(ms / 36e5); return h <= 1 ? 'Less than an hour left' : h < 48 ? `${h} hours left` : `${Math.ceil(ms / DAY)} days left`; };
   const shot = (m, big) => (m.small ? `<img src="${esc(big ? m.bigUrl : m.smallUrl)}"${m.w && m.h ? ` width="${m.w}" height="${m.h}"` : ''} alt="${esc(m.item)}"${big ? '' : ' loading="lazy"'}>` : `<span class="mnopic" aria-hidden="true">${crest({ name: m.item, color: 'violet' })}</span>`);
   const card = () => [ME.player(), ME.card()].find((p) => p && p.status === 'accepted');
-  const who = (() => { const K = 'conquer-trader'; return { get: () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch { return {}; } }, set: (ign, dc) => { try { localStorage.setItem(K, JSON.stringify({ ign, dc })); } catch { /* typed again next time */ } } }; })(); // the names they used last, on this device
+  const who = (() => { const K = 'conquer-trader'; return { get: () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch { return {}; } }, set: (v) => { try { localStorage.setItem(K, JSON.stringify({ ...who.get(), ...v })); } catch { /* typed again next time */ } } }; })(); // the names they used last, on this device
+  const badge = (m) => (m.merch ? ' <span class="mbadge">Merchant</span>' : ''); // they say so themselves: it means no guild, not that we checked them
+  const fbLink = (m, t) => (m.fb ? `<a class="textlink" href="${esc(m.fb)}" target="_blank" rel="noopener noreferrer nofollow ugc">${t}</a>` : '');
+  const FB = /^(https?:\/\/)?((www|m|web|mbasic)\.)?(facebook\.com|fb\.com|m\.me)\/[a-z0-9]/i; // a first look; the database decides
   const copyBtn = (t, what) => `<button class="mcopy" type="button" data-copy="${esc(t)}" aria-label="Copy ${what} ${esc(t)}">Copy</button>`;
 
   /* ───────── the pop-up: an item, the sell form, or the thank-you after a sale ───────── */
@@ -47,7 +50,7 @@ STORE.ready.then(() => {
         + names(old.ign || (c && c.name), old.dc, 'Only the seller sees it.') + `<button class="cta" type="submit"></button><p class="hint">${esc(m.by)} gets a notification with your name. You meet in the game and trade there.</p><p class="said bad" role="alert" hidden></p></form>`;
     show(m.item, `<div class="mview"><div class="mpic">${shot(m, true)}</div><div class="minfo"><dl><div><dt>Buy now</dt><dd class="mp">${penya(m.price)}</dd></div>`
       + (m.start ? `<div><dt>${m.top ? `Highest bid (${m.bids === 1 ? '1 bid' : m.bids + ' bids'})` : 'Bids from'}</dt><dd>${penya(m.top || m.start)}</dd></div>` : '')
-      + `<div><dt>Seller</dt><dd>${esc(m.by)} ${copyBtn(m.by, 'the in-game name')}</dd></div>${m.dc ? `<div><dt>Discord</dt><dd>${esc(m.dc)} ${copyBtn(m.dc, 'the Discord name')}</dd></div>` : ''}<div><dt>Time</dt><dd>${left(m)}</dd></div></dl>`
+      + `<div><dt>Seller</dt><dd>${esc(m.by)}${badge(m)} ${copyBtn(m.by, 'the in-game name')}</dd></div>${m.dc ? `<div><dt>Discord</dt><dd>${esc(m.dc)} ${copyBtn(m.dc, 'the Discord name')}</dd></div>` : ''}${m.fb ? `<div><dt>Contact me</dt><dd>${fbLink(m, 'Open my Facebook')}</dd></div>` : ''}<div><dt>Time</dt><dd>${left(m)}</dd></div></dl>`
       + (m.my ? `<p class="mown">${m.my.kind === 'buy' ? 'You asked to buy this.' : `Your bid: ${num(m.my.amount)} Penya.`} <button class="textlink" type="button" data-undo="${esc(m.my.id)}">Take it back</button></p>` : '') + form
       + (ME.boss() && !m.mine ? `<div class="mstaff"><p>For staff: put up by ${esc(ME.tag(m.acct || '?'))}.</p><button class="textlink" type="button" data-off="${esc(m.id)}">Take this item off the Market</button></div>` : '') + '</div></div>', back);
     const f = $('form', box); if (!f) return;
@@ -57,7 +60,7 @@ STORE.ready.then(() => {
     f.addEventListener('submit', (e) => {
       e.preventDefault(); clean(); const k = f.dataset.kind, a = k === 'buy' ? m.price : amount($('#mk-a', f).value);
       if (k === 'bid' && !a) err('mk-a', 'Type your bid first.'); const n = nameOf(); if (!n || !a) return; const d = $('#mk-d', f).value.trim();
-      busy($('[type=submit]', f), async () => { const bad = await MARKET.offer(m.id, k, a, n, d); if (bad) { say(bad); return; } who.set(n, d); popClose(pop); toast(k === 'buy' ? `${m.by} knows you want to buy it. Look for them in the game${m.dc ? ' or on Discord' : ''}.` : `Your bid of ${num(a)} Penya is in. ${m.by} sees it.`); });
+      busy($('[type=submit]', f), async () => { const bad = await MARKET.offer(m.id, k, a, n, d); if (bad) { say(bad); return; } who.set({ ign: n, dc: d }); popClose(pop); toast(k === 'buy' ? `${m.by} knows you want to buy it. Look for them in the game${m.dc ? ' or on Discord' : ''}.` : `Your bid of ${num(a)} Penya is in. ${m.by} sees it.`); });
     });
   };
 
@@ -69,6 +72,8 @@ STORE.ready.then(() => {
     show(m ? 'Change my item' : 'Sell an item', `<form class="f mform" novalidate><div><label class="q" for="mk-i">Item</label><input id="mk-i" type="text" maxlength="60" autocomplete="off" placeholder="Vigor Ring +12" aria-describedby="e-mk-i" value="${esc(m ? m.item : '')}"><span class="err" id="e-mk-i" role="alert"></span></div>`
       + `<div class="pairf">${money('mk-p', 'Buy now price', m && m.price, 'In Penya. You can type 340m or 1.5b.')}${money('mk-s', 'Lowest bid', m && m.start, 'Leave it empty if you do not take bids.', true)}</div>`
       + names(m ? m.by : old.ign || (c && c.name), m ? m.dc : old.dc, 'Shown next to your in-game name.')
+      + `<div><label class="q" for="mk-b">Contact me @ <span class="opt">(your Facebook link, optional)</span></label><input id="mk-b" type="text" inputmode="url" maxlength="300" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="facebook.com/yourname" aria-describedby="h-mk-b e-mk-b" value="${esc(m ? m.fb : old.fb || '')}"><p class="hint" id="h-mk-b">Everyone who opens the Market can see it.</p><span class="err" id="e-mk-b" role="alert"></span></div>`
+      + (['yes', 'no'].includes(MARKET.merch()) ? `<label class="tick"><input id="mk-m" type="checkbox"${MARKET.merch() === 'yes' ? ' checked' : ''}><i></i><span>I am a merchant without a guild. Show a Merchant badge on all my items.</span></label>` : '')
       + `<div class="pairf"><div><label class="q" for="mk-f">Picture <span class="opt">(optional)</span></label><input id="mk-f" type="file" accept="image/*"><img class="mprev" alt="The picture of your item"${m && m.small ? ` src="${esc(m.smallUrl)}"` : ' hidden'}></div>`
       + `<div><label class="q" for="mk-t2">Stays up for</label><select id="mk-t2">${m && !ended ? '<option value="0">No change</option>' : ''}${DAYS.map(([v, t]) => `<option value="${v}"${v === 7 && (!m || ended) ? ' selected' : ''}>${t}</option>`).join('')}</select></div></div>`
       + `<button class="cta" type="submit">${m ? (ended ? 'Put it up again' : 'Save changes') : 'Put it on the Market'}</button><p class="said bad" role="alert" hidden></p></form>`, m ? `[data-edit="${CSS.escape(m.id)}"]` : '[data-sell]');
@@ -77,15 +82,17 @@ STORE.ready.then(() => {
     $('#mk-f', f).addEventListener('change', (e) => { file = e.target.files[0] || null; if (url) URL.revokeObjectURL(url); url = file ? URL.createObjectURL(file) : ''; pv.src = url || (m && m.smallUrl) || ''; pv.hidden = !pv.getAttribute('src'); });
     f.addEventListener('submit', (e) => {
       e.preventDefault(); clean();
-      const d = { item: $('#mk-i', f).value.trim(), price: amount($('#mk-p', f).value), start: amount($('#mk-s', f).value), days: +$('#mk-t2', f).value, dc: $('#mk-d', f).value.trim() };
+      const d = { item: $('#mk-i', f).value.trim(), price: amount($('#mk-p', f).value), start: amount($('#mk-s', f).value), days: +$('#mk-t2', f).value, dc: $('#mk-d', f).value.trim(), fb: $('#mk-b', f).value.trim() };
       let good = true; const no = (i, t) => { err(i, t); good = false; };
       if (!d.item) no('mk-i', 'Say which item you are selling.'); if (!d.price) no('mk-p', 'Type the price in Penya.');
       if (!d.start && $('#mk-s', f).value.trim() && !/^0+$/.test($('#mk-s', f).value.trim())) no('mk-s', 'Type a number, or leave it empty.'); else if (d.price && d.start >= d.price) no('mk-s', 'This has to be less than the Buy now price.');
+      if (d.fb && !FB.test(d.fb)) no('mk-b', 'Paste the link to your Facebook page or profile, like facebook.com/yourname.');
       d.ign = nameOf(); if (!d.ign || !good) return;
       busy($('[type=submit]', f), async () => {
         if (file) { try { d.big = await UI.shrink(file, 1100, false); d.small = await UI.shrink(file, 480, false); const s = await createImageBitmap(d.big); d.w = s.width; d.h = s.height; s.close(); } catch (er) { say(er.message); return; } }
+        const mb = $('#mk-m', f); if (mb && mb.checked !== (MARKET.merch() === 'yes')) { const no = await MARKET.merchant(mb.checked); if (no) { say(no); return; } }
         const bad = await MARKET.put(m ? m.id : '', d); if (bad) { say(bad); return; }
-        who.set(d.ign, d.dc); if (url) URL.revokeObjectURL(url); popClose(pop); toast(m ? 'Saved.' : 'Your item is on the Market.');
+        who.set({ ign: d.ign, dc: d.dc, fb: d.fb }); if (url) URL.revokeObjectURL(url); popClose(pop); toast(m ? 'Saved.' : 'Your item is on the Market.');
       });
     });
   };
@@ -127,7 +134,7 @@ STORE.ready.then(() => {
       cnt.textContent = all.length === 1 ? '1 item for sale' : `${all.length} items for sale`;
       const h = l.map((m) => { const bid = m.start > 0 && Math.max(m.start, m.top ? m.top + 1 : 0) < m.price;
         return `<article class="mcard" data-id="${esc(m.id)}"><button class="mshot" type="button" data-open aria-label="Open ${esc(m.item)}">${shot(m)}<span class="mleft">${left(m)}</span>${m.mine ? '<span class="mtag">Yours</span>' : m.my ? `<span class="mtag">${m.my.kind === 'buy' ? 'You asked to buy' : 'You bid'}</span>` : ''}</button>`
-          + `<h2 class="tall">${esc(m.item)}</h2><p class="mby"><span>Seller</span> <b>${esc(m.by)}</b>${m.dc ? `<i>Discord: ${esc(m.dc)}</i>` : ''}</p>`
+          + `<h2 class="tall">${esc(m.item)}</h2><p class="mby"><span>Seller</span> <b>${esc(m.by)}</b>${badge(m)}${m.dc ? `<i>Discord: ${esc(m.dc)}</i>` : ''}</p>${m.fb ? `<p class="mfb">${fbLink(m, 'Contact me on Facebook')}</p>` : ''}`
           + `<dl><div><dt>Buy now</dt><dd class="mp">${penya(m.price)}</dd></div>${m.start ? `<div><dt>${m.top ? 'Highest bid' : 'Bids from'}</dt><dd>${penya(m.top || m.start)}</dd></div>` : '<div><dt>Bids</dt><dd>Not taken</dd></div>'}</dl>`
           + `<div class="mact">${m.mine ? '<a class="cta small quiet" href="my-listings">My listings</a>' : `<button class="cta small" type="button" data-open="buy">Buy now</button>${bid ? '<button class="cta small quiet" type="button" data-open="bid">Place a bid</button>' : ''}`}</div></article>`; }).join('')
         || `<div class="none"><p>${all.length ? 'Nothing here matches that search.' : 'Nothing is for sale right now. Be the first to put something up.'}</p></div>`;
@@ -144,7 +151,7 @@ STORE.ready.then(() => {
     const draw = () => {
       const l = MARKET.own(), u = ME.user(); $('[data-in]', root).hidden = !u;
       const row = (m) => { const ended = m.status === 'open' && m.ends <= Date.now(), sold = m.status === 'sold';
-        return `<article class="mrow${sold ? ' sold' : ''}" id="m-${esc(m.id)}"><div class="mthumb">${sold ? shot({ ...m, small: '' }) : shot(m)}</div><div class="mr1"><h2 class="tall">${esc(m.item)}</h2><p>${penya(m.price)}${m.start ? `, ${m.top ? `highest bid ${num(m.top)}` : `bids from ${num(m.start)}`}` : ', no bids'}</p><p class="mst${ended ? ' end' : ''}">${sold ? 'Sold' : ended ? 'Its time is over, so only you see it now' : left(m)}. As ${esc(m.by)}${m.dc ? `, Discord: ${esc(m.dc)}` : ''}</p></div>`
+        return `<article class="mrow${sold ? ' sold' : ''}" id="m-${esc(m.id)}"><div class="mthumb">${sold ? shot({ ...m, small: '' }) : shot(m)}</div><div class="mr1"><h2 class="tall">${esc(m.item)}</h2><p>${penya(m.price)}${m.start ? `, ${m.top ? `highest bid ${num(m.top)}` : `bids from ${num(m.start)}`}` : ', no bids'}</p><p class="mst${ended ? ' end' : ''}">${sold ? 'Sold' : ended ? 'Its time is over, so only you see it now' : left(m)}. As ${esc(m.by)}${m.dc ? `, Discord: ${esc(m.dc)}` : ''}${m.fb ? ', with your Facebook link' : ''}${badge(m)}</p></div>`
           + (sold ? '' : `<div class="mract"><button class="cta small" type="button" data-sold="${esc(m.id)}">Mark as sold</button><button class="cta small quiet" type="button" data-edit="${esc(m.id)}">${ended ? 'Put it up again' : 'Change'}</button><button class="textlink" type="button" data-take="${esc(m.id)}">Take it off</button></div>`)
           + (!sold && (m.offers || []).length ? `<ul class="moff">${m.offers.map((o) => `<li><b class="tall">${o.kind === 'buy' ? 'Wants to buy' : 'Bid'}</b><span class="mo1"><b>${esc(o.name)}</b>${o.dc ? `<i>Discord: ${esc(o.dc)}</i>` : ''}</span><span>${penya(o.amount)}</span><button class="cta small" type="button" data-sold="${esc(m.id)}" data-for="${o.amount}">Sold to them</button><button class="textlink" type="button" data-no="${esc(o.id)}" aria-label="Remove the offer of ${esc(o.name)}">Remove</button></li>`).join('')}</ul>` : '') + '</article>'; };
       const h = !u ? '<div class="need"><h2 class="tall">Sign in first</h2><p>Your listings, and who wants to buy them, show here once you are signed in.</p><button class="cta" type="button" data-signin>Sign in</button></div>'

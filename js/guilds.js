@@ -934,7 +934,7 @@ STORE.ready.then(function () {
     in: ['Sign in', (d) => DISCORD + form(nameIn(d.name, 1) + pwIn('Password', 'current-password'), 'Sign in') + `<div class="acts">${link('up', 'Create an account')}${link('forgot', 'Forgot your password?')}</div>`],
     forgot: ['Forgot your password?', () => `<p>Message CONQUER's leader, in the game or on Discord, and tell them your username. They give you a temporary password.</p><p>Sign in with it here, and you choose a new password of your own right away.</p><div class="acts">${link('in', 'Back to sign in')}</div>`],
     fresh: ['Choose a new password', () => '<p>You signed in with a temporary password. Choose your own to go on.</p>' + form(pwIn('New password', 'new-password', `At least ${LEN} characters.`), 'Save my new password')],
-    up: ['Create an account', (d) => DISCORD + form(nameIn(d.name) + mailIn(d.email) + pwIn('Password', 'new-password', `At least ${LEN} characters.`), 'Create my account')
+    up: ['Create an account', (d) => DISCORD + form(nameIn(d.name) + mailIn(d.email) + pwIn('Password', 'new-password', `At least ${LEN} characters.`) + '<label class="tick"><input id="dt" type="checkbox"><i></i><span>I am a merchant without a guild. Show a Merchant badge on the items I sell.</span></label>', 'Create my account')
       + `<div class="acts">${link('in', 'I have an account already')}</div>`],
     name: ['Choose your username', () => '<p>Somebody else took the username you wanted. Choose another one. This is the name people see.</p>' + form(nameIn(''), 'Use this username')],
   };
@@ -962,7 +962,7 @@ STORE.ready.then(function () {
         say(''); if (email) dd.email = email; if (nm) dd.name = nm;
         return busy($('[type=submit]', f), async () => {
           if (view1 === 'in') { const r = await M.in(nm, pw); if (r.bad) say(r.bad); else inside(); }
-          else if (view1 === 'up') { const r = await M.up(nm, email, pw); if (r.bad) stop(r.at === 'name' ? 'du' : 'dp', r.bad); else inside(); }
+          else if (view1 === 'up') { const tr = $('#dt', f).checked, r = await M.up(nm, email, pw); if (r.bad) stop(r.at === 'name' ? 'du' : 'dp', r.bad); else { const no = tr && !ME.pick() ? await M.merchant(true) : ''; inside(); if (no) toast('Your account is ready, but the Merchant badge was not saved. You can tick it when you sell an item.', true); } }
           else if (view1 === 'fresh') { const bad = await M.fresh(pw); if (bad) stop('dp', bad); else shut('Your new password is saved. You are signed in.'); }
           else if (view1 === 'name') { const bad = await M.name(nm); if (bad) say(bad); else inside(); }
         });

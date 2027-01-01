@@ -779,6 +779,9 @@ html.look main, html.look footer { visibility: hidden; }
 .mkpop .cta { margin-top: 0; }
 .mkpop .f > .cta { justify-self: stretch; }
 .mkpop .said { margin: 0; }
+.mbadge { display: inline-block; padding: 2px 12px 2px 11px; font-size: 14px; font-weight: 700; line-height: 1.45; background: var(--orchid); color: var(--ink); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.mby .mbadge { color: var(--ink); }
+.mfb { padding: 8px 18px 0; }
 .opt { font-weight: 500; color: var(--haze); }
 .mcopy { margin-left: 6px; padding: 2px 10px; font-size: 14px; font-weight: 600; background: var(--edge); color: var(--pale); }
 .mcopy:hover { background: var(--violet); }
